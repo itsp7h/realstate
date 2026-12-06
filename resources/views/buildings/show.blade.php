@@ -260,10 +260,10 @@
 
         <div class="m-search" style="margin-bottom:10px;">
             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-            <form method="GET" action="{{ route('buildings.show', $building) }}">
+            <form method="GET" action="{{ route('buildings.show', $building) }}"
+                  data-live-filter="#pm-unit-results">
                 <input type="search" name="unit_search" value="{{ $unitSearch }}"
-                       placeholder="Search unit number or occupant" aria-label="Search units"
-                       oninput="mDebounceSubmit(this)">
+                       placeholder="Search unit number or occupant" aria-label="Search units">
                 @if($unitFilter !== 'all')<input type="hidden" name="unit_filter" value="{{ $unitFilter }}">@endif
             </form>
         </div>
@@ -283,7 +283,7 @@
         </div>
         @endif
 
-        <div>
+        <div id="pm-unit-results" data-live-results>
             @forelse($floorGroups as $group)
                 @php
                     $isOpen = $loop->first || $unitSearch !== '' || $unitFilter !== 'all';
