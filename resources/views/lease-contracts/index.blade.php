@@ -250,16 +250,17 @@
 {{-- TABLE CARD --}}
 <div class="table-card m-hide-desktop-index">
 
-    <form method="GET" action="{{ route('lease-contracts.index') }}" id="filterForm">
+    <form method="GET" action="{{ route('lease-contracts.index') }}" id="filterForm"
+          data-live-filter="#leases-results">
         <div class="filter-bar">
             <div class="filter-group" style="flex:1;min-width:220px;">
                 <label>Search</label>
                 <input type="text" name="search" value="{{ request('search') }}"
-                    placeholder="Agreement No, tenant, unit…" oninput="debounceSubmit()">
+                    placeholder="Agreement No, tenant, unit…">
             </div>
             <div class="filter-group">
                 <label>Property Code</label>
-                <select name="property_code" onchange="this.form.submit()">
+                <select name="property_code">
                     <option value="">All Properties</option>
                     @foreach($propertyCodes as $code)
                         <option value="{{ $code }}" {{ request('property_code') === $code ? 'selected' : '' }}>{{ $code }}</option>
@@ -268,7 +269,7 @@
             </div>
             <div class="filter-group">
                 <label>Status</label>
-                <select name="status" onchange="this.form.submit()">
+                <select name="status">
                     <option value="">All Statuses</option>
                     <option value="active"   {{ request('status') === 'active'   ? 'selected' : '' }}>Active</option>
                     <option value="expiring" {{ request('status') === 'expiring' ? 'selected' : '' }}>Expiring Soon</option>
@@ -278,7 +279,7 @@
             </div>
             <div class="filter-group">
                 <label>As of Date <span style="font-size:10px;color:var(--text-muted);text-transform:none;font-weight:400">(default: today)</span></label>
-                <input type="date" name="as_of" value="{{ $asOfValue }}" onchange="this.form.submit()">
+                <input type="date" name="as_of" value="{{ $asOfValue }}">
             </div>
             <div class="filter-actions">
                 @if(request()->hasAny(['search','property_code','status','as_of']))
@@ -289,6 +290,10 @@
             </div>
         </div>
     </form>
+
+    {{-- The filtered list. The stat cards above it count every contract,
+         not the filtered page, so they stay put. --}}
+    <div id="leases-results" data-live-results>
 
     <div class="table-wrap">
         <table>
@@ -411,6 +416,8 @@
         </div>
         {{ $contracts->links() }}
     </div>
+
+    </div>{{-- /leases-results --}}
 
 </div>
 
@@ -830,11 +837,9 @@
 
 @push('scripts')
 <script>
-let debounceTimer;
-function debounceSubmit() {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => document.getElementById('filterForm').submit(), 500);
-}
+/* The search field used to submit this form on a 500ms debounce, which is
+   what made typing feel like it froze. The form is now marked
+   data-live-filter and the shared handler in layouts/admin owns it. */
 
 // ── MODAL OPEN/CLOSE ─────────────────────────────────────────
 function openContractModal(focusSelector) {
