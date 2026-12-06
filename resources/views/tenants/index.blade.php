@@ -520,6 +520,19 @@
                         @enderror
                     </div>
 
+                    {{-- REMARKS --}}
+                    <div class="mfield-group span-full">
+                        <label class="mfield-label" for="t_remarks">Remarks</label>
+                        <div class="mfield-wrap">
+                            <textarea id="t_remarks" name="remarks" rows="3" maxlength="500"
+                                class="mfield-input {{ $errors->has('remarks') ? 'is-invalid' : '' }}"
+                                placeholder="Anything worth knowing about this tenant">{{ old('remarks') }}</textarea>
+                        </div>
+                        @error('remarks')
+                            <div class="mfield-error"><i class="fa-solid fa-circle-exclamation"></i> {{ $message }}</div>
+                        @enderror
+                    </div>
+
                 </div>
             </form>
         </div>

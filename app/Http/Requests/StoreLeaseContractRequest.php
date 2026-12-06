@@ -32,6 +32,7 @@ class StoreLeaseContractRequest extends FormRequest
 
             // Fit-out
             'description'              => ['nullable', 'in:Fitted,Shell & Core,Semi-Fitted'],
+            'remarks'                  => ['nullable', 'string', 'max:500'],
 
             // Lease term
             'lease_start_date'         => ['required', 'date'],

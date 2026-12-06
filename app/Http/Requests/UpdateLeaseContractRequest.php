@@ -25,6 +25,7 @@ class UpdateLeaseContractRequest extends FormRequest
             'unit_id'                  => ['nullable', 'integer', 'exists:property_units,id'],
             'unit'                     => ['nullable', 'string', 'max:100'],
             'description'              => ['nullable', 'in:Fitted,Shell & Core,Semi-Fitted'],
+            'remarks'                  => ['nullable', 'string', 'max:500'],
             'lease_start_date'         => ['required', 'date'],
             'lease_end_date'           => ['required', 'date', 'after:lease_start_date'],
             'lease_break_date'         => ['nullable', 'date', 'after_or_equal:lease_start_date', 'before_or_equal:lease_end_date'],

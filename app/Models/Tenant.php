@@ -20,6 +20,7 @@ class Tenant extends Model
         'email',
         'nationality_country',
         'address',
+        'remarks',
     ];
 
     protected static function booted(): void
