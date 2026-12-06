@@ -10,7 +10,7 @@
     <i class="fa-solid fa-chevron-right"></i>
     <a href="{{ route('buildings.index') }}">Buildings</a>
     <i class="fa-solid fa-chevron-right"></i>
-    <a href="{{ route('floors.index', $building) }}">{{ $building->property_name }}</a>
+    <a href="{{ route('buildings.show', $building) . '?tab=floors' }}">{{ $building->property_name }}</a>
     <i class="fa-solid fa-chevron-right"></i>
     <span>Add Floor</span>
 @endsection
@@ -19,7 +19,7 @@
     Add a new floor to <strong>{{ $building->property_name }}</strong>
 @endsection
 @section('page-back')
-    <a href="{{ route('floors.index', $building) }}" class="btn btn-outline" aria-label="Back to Floors">
+    <a href="{{ route('buildings.show', $building) . '?tab=floors' }}" class="btn btn-outline" aria-label="Back to Floors">
         <i class="fa-solid fa-arrow-left"></i><span class="pagehead-back-label"> Back to Floors</span>
     </a>
 @endsection
@@ -80,19 +80,22 @@
 
                 <div class="form-group">
                     <label>Total No. of Units</label>
-                    <input type="number" name="total_no_of_units"
+                    <input type="number" name="total_no_of_units" id="newFloorUnits"
                         value="{{ old('total_no_of_units') }}"
                         placeholder="e.g. 10"
-                        min="1"
+                        min="1" max="{{ \App\Services\FloorUnitPlanner::MAX_UNITS }}"
                         class="{{ $errors->has('total_no_of_units') ? 'error' : '' }}">
                     @error('total_no_of_units') <span class="field-error">{{ $message }}</span> @enderror
+                    <span class="form-text" id="newFloorUnitsHint" aria-live="polite">
+                        The units are created for you when you save. Leave this blank to add them yourself.
+                    </span>
                 </div>
             </div>
         </div>
     </div>
 
     <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
-        <a href="{{ route('floors.index', $building) }}" class="btn btn-outline">
+        <a href="{{ route('buildings.show', $building) . '?tab=floors' }}" class="btn btn-outline">
             <i class="fa-solid fa-xmark"></i> Cancel
         </a>
         <button type="submit" class="btn btn-primary btn-lg">
@@ -102,3 +105,25 @@
 </form>
 
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    var field = document.getElementById('newFloorUnits');
+    var hint  = document.getElementById('newFloorUnitsHint');
+    if (!field || !hint) { return; }
+    var blank = hint.textContent.trim();
+
+    function render() {
+        var n = parseInt(field.value, 10);
+        hint.textContent = (!isNaN(n) && n > 0)
+            ? n + ' unit' + (n === 1 ? '' : 's') + ' will be created when you save. Open each one '
+              + 'afterwards to set its type, area and rent.'
+            : blank;
+    }
+
+    field.addEventListener('input', render);
+    render();
+})();
+</script>
+@endpush
