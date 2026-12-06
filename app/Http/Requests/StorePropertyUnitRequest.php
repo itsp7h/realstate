@@ -2,8 +2,15 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Floor;
+use App\Models\PropertyUnit;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * Also inherited by UpdatePropertyUnitRequest, so the floor capacity check
+ * below covers both adding a unit and moving one onto another floor.
+ */
 class StorePropertyUnitRequest extends FormRequest
 {
     public function authorize(): bool
@@ -51,6 +58,51 @@ class StorePropertyUnitRequest extends FormRequest
             'water_installation_date'       => ['nullable', 'date'],
             'water_meter_no'                => ['nullable', 'string', 'max:100'],
             'electricity_ac_no'             => ['nullable', 'string', 'max:100'],
+        ];
+    }
+
+    /**
+     * A floor cannot hold more units than it declares.
+     *
+     * floors.total_no_of_units is the floor's capacity now, not a note — the
+     * app creates units to match it — so the two have to be kept in step from
+     * this side too, or the first unit added by hand puts the floor over its
+     * own number again. A floor that declares nothing is uncapped, which is
+     * how every floor imported without a count keeps working.
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator) {
+                $floorId = $this->input('floor_id');
+                if (! $floorId) {
+                    return;
+                }
+
+                $floor = Floor::find($floorId);
+                if (! $floor || ! $floor->total_no_of_units) {
+                    return;
+                }
+
+                // The resource parameter is {property_unit}; accept both
+                // spellings so a renamed route cannot silently turn this into
+                // an off-by-one that blocks every edit on a full floor.
+                $editing = $this->route('property_unit') ?? $this->route('propertyUnit');
+                $editing = $editing instanceof PropertyUnit ? $editing->id : null;
+
+                $held = $floor->units()
+                    ->when($editing, fn ($q) => $q->whereKeyNot($editing))
+                    ->count();
+
+                if ($held >= $floor->total_no_of_units) {
+                    $validator->errors()->add('floor_id', sprintf(
+                        '%s is full — it holds %d of the %d units it is set to. Raise that floor\'s unit count first, or pick another floor.',
+                        $floor->floor_name,
+                        $held,
+                        $floor->total_no_of_units,
+                    ));
+                }
+            },
         ];
     }
 }

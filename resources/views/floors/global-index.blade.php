@@ -83,7 +83,7 @@
 
     @forelse($floors as $floor)
         @php $uCount = $floor->total_no_of_units ?? $floor->units_count; @endphp
-        <a href="{{ route('buildings.show', $floor->building) }}?tab=floors" class="m-row-card ps-reveal">
+        <a href="{{ route('floors.show', $floor) }}" class="m-row-card ps-reveal">
             <span class="m-row-thumb"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></span>
             <span class="m-row-text">
                 <span class="m-row-title">{{ $floor->floor_name }}</span>
@@ -177,7 +177,7 @@
             </thead>
             <tbody>
                 @forelse($floors as $floor)
-                <tr data-href="{{ route('buildings.show', $floor->building) }}?tab=floors" style="cursor:pointer">
+                <tr data-href="{{ route('floors.show', $floor) }}" style="cursor:pointer">
                     <td>
                         <a href="{{ route('buildings.show', $floor->building) }}?tab=floors"
                            style="text-decoration:none;">
@@ -339,8 +339,9 @@
                             value="{{ old('total_no_of_units') }}"
                             placeholder="e.g. 10"
                             class="{{ $errors->has('total_no_of_units') ? 'error' : '' }}"
-                            min="1">
+                            min="1" max="{{ \App\Services\FloorUnitPlanner::MAX_UNITS }}">
                         @error('total_no_of_units') <span class="field-error">{{ $message }}</span> @enderror
+                        <span class="form-text">This many units are created with the floor.</span>
                     </div>
                 </div>
             </div>
