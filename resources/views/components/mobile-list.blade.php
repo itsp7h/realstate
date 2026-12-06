@@ -88,7 +88,10 @@
     @if($search)
         <div class="m-search ps-reveal" style="--ps-step:{{ $mlStep++ }}">
             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-            <form method="GET" action="{{ $search['action'] }}">
+            {{-- data-live-filter: typing fetches and swaps the rows below
+                 rather than reloading the screen. On a phone that matters
+                 twice over — a reload there also threw away the keyboard. --}}
+            <form method="GET" action="{{ $search['action'] }}" data-live-filter="#m-list-results">
                 @foreach($search['keep'] ?? [] as $mlKeep)
                     @if(request($mlKeep))
                         <input type="hidden" name="{{ $mlKeep }}" value="{{ request($mlKeep) }}">
@@ -96,8 +99,7 @@
                 @endforeach
                 <input type="search" name="search" value="{{ request('search') }}"
                        placeholder="{{ $search['placeholder'] }}"
-                       aria-label="{{ $search['aria'] ?? $search['placeholder'] }}"
-                       oninput="mDebounceSubmit(this)">
+                       aria-label="{{ $search['aria'] ?? $search['placeholder'] }}">
             </form>
         </div>
     @endif
@@ -121,7 +123,7 @@
         </div>
     @endif
 
-    <div class="m-row-list" style="--ps-row-step:{{ $mlStep }}">
+    <div class="m-row-list" id="m-list-results" data-live-results style="--ps-row-step:{{ $mlStep }}">
         {{ $slot }}
     </div>
 </div>

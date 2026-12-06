@@ -219,16 +219,17 @@
 {{-- TABLE CARD --}}
 <div class="table-card m-hide-desktop-index">
 
-    <form method="GET" action="{{ route('tenants.index') }}" id="filterForm">
+    <form method="GET" action="{{ route('tenants.index') }}" id="filterForm"
+          data-live-filter="#tenants-results">
         <div class="filter-bar">
             <div class="filter-group" style="flex:1;min-width:220px;">
                 <label>Search</label>
                 <input type="text" name="search" value="{{ request('search') }}"
-                    placeholder="Name, email, ID / CR number…" oninput="debounceSubmit()">
+                    placeholder="Name, email, ID / CR number…">
             </div>
             <div class="filter-group">
                 <label>Tenant Type</label>
-                <select name="tenant_type" onchange="this.form.submit()">
+                <select name="tenant_type">
                     <option value="">All Types</option>
                     <option value="individual" {{ request('tenant_type') === 'individual' ? 'selected' : '' }}>Individual</option>
                     <option value="company"    {{ request('tenant_type') === 'company'    ? 'selected' : '' }}>Company</option>
@@ -237,7 +238,7 @@
             @if($companies->isNotEmpty())
             <div class="filter-group">
                 <label>Company</label>
-                <select name="company_name" onchange="this.form.submit()">
+                <select name="company_name">
                     <option value="">All Companies</option>
                     @foreach($companies as $company)
                         <option value="{{ $company }}" {{ request('company_name') === $company ? 'selected' : '' }}>{{ $company }}</option>
@@ -254,6 +255,10 @@
             </div>
         </div>
     </form>
+
+    {{-- The filtered list. The stat cards above it count every tenant,
+         not the filtered page, so they stay put. --}}
+    <div id="tenants-results" data-live-results>
 
     <div class="table-wrap">
         <table>
@@ -361,6 +366,8 @@
         </div>
         {{ $tenants->links() }}
     </div>
+
+    </div>{{-- /tenants-results --}}
 
 </div>
 
@@ -547,11 +554,9 @@
 
 @push('scripts')
 <script>
-let debounceTimer;
-function debounceSubmit() {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => document.getElementById('filterForm').submit(), 500);
-}
+/* The search field used to submit this form on a 500ms debounce, which is
+   what made typing feel like it froze. The form is now marked
+   data-live-filter and the shared handler in layouts/admin owns it. */
 
 function openTenantModal() {
     document.getElementById('tenantModal').classList.add('open');

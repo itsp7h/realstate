@@ -1163,11 +1163,115 @@
 </div>
 
 <script>
-let mDebounceTimer;
-function mDebounceSubmit(el) {
-    clearTimeout(mDebounceTimer);
-    mDebounceTimer = setTimeout(() => el.form.submit(), 500);
-}
+/* ── LIVE FILTER ──────────────────────────────────────────────────────────
+   A filter form whose data-live-filter holds a CSS selector for its results
+   container updates those results in place. One implementation for every
+   list screen, desktop and phone.
+
+   What it replaces: each of these search fields used to carry
+   oninput="…form.submit()" on a 500ms debounce, so pausing mid-word navigated
+   the whole page. The browser discards keystrokes during a navigation and the
+   re-rendered field comes back without focus or caret, which read as the field
+   freezing after the first word. Nothing is re-rendered here except the
+   results, so the field the reader is typing into is never touched.
+
+   Filtering, sorting and pagination stay server-side: this sends exactly the
+   GET the form always sent and keeps the markup the server rendered — it only
+   declines to throw the page away to show it. */
+(function () {
+    var forms = document.querySelectorAll('[data-live-filter]');
+    if (!forms.length || !window.fetch || !window.DOMParser) return;
+
+    /* Long enough that a pause for thought mid-query is not a request, short
+       enough that stopping to read feels answered. */
+    var TYPING = 400;
+
+    Array.prototype.forEach.call(forms, function (form) {
+        var target = document.querySelector(form.getAttribute('data-live-filter'));
+        if (!target || !target.id) return;
+
+        var timer = null, seq = 0, inflight = null;
+
+        function href() {
+            var params = new URLSearchParams();
+            new FormData(form).forEach(function (value, key) {
+                if (String(value).length) params.append(key, value);
+            });
+            /* A changed filter is a new result set, so it starts at page 1 —
+               carrying ?page= across would land the reader on an empty page. */
+            var query = params.toString();
+            return form.action + (query ? '?' + query : '');
+        }
+
+        function apply() {
+            var url  = href();
+            var mine = ++seq;
+
+            if (inflight) inflight.abort();
+            inflight = window.AbortController ? new AbortController() : null;
+            target.setAttribute('aria-busy', 'true');
+
+            fetch(url, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+                signal: inflight ? inflight.signal : undefined
+            })
+                .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
+                .then(function (html) {
+                    if (mine !== seq) return;
+
+                    var doc   = new DOMParser().parseFromString(html, 'text/html');
+                    var fresh = doc.getElementById(target.id);
+                    if (!fresh) return Promise.reject('no results container');
+
+                    target.replaceWith(document.importNode(fresh, true));
+                    target = document.getElementById(fresh.id);
+                    target.removeAttribute('aria-busy');
+
+                    /* The address bar has to agree with the list, or a reload
+                       or a copied link shows something else. Replace rather
+                       than push: every keystroke would otherwise be its own
+                       history entry to back out of. */
+                    history.replaceState(null, '', url);
+
+                    /* Row menus and row clicks are delegated on document, so
+                       they survive the swap untouched. Anything a page binds
+                       to its own rows re-binds here. */
+                    document.dispatchEvent(new CustomEvent('live-filter:updated', {
+                        detail: { form: form, results: target }
+                    }));
+                })
+                .catch(function (err) {
+                    if (err && err.name === 'AbortError') return;
+                    if (mine !== seq) return;
+                    /* Whatever failed, the reader still asked for these
+                       results — hand the request back to the browser. */
+                    form.submit();
+                });
+        }
+
+        form.addEventListener('input', function (e) {
+            if (e.target.type === 'hidden') return;
+            clearTimeout(timer);
+            timer = setTimeout(apply, TYPING);
+        });
+
+        /* A select or a date is a finished choice, not a word in progress —
+           no reason to make the reader sit out the typing pause for it. */
+        form.addEventListener('change', function (e) {
+            if (e.target.type === 'text' || e.target.type === 'search') return;
+            clearTimeout(timer);
+            apply();
+        });
+
+        /* Enter, and the Search button, mean now. */
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            clearTimeout(timer);
+            apply();
+        });
+    });
+})();
 /* A chip row scrolls, and the chip that is doing the filtering is not always
    in the first screenful of it — Buildings carries ten, Maintenance seven. A
    filtered list whose row reads "All" because the active chip is 300px off

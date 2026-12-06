@@ -508,16 +508,17 @@
 {{-- FILTER BAR + TABLE CARD --}}
 <div class="table-card m-hide-desktop-index">
 
-    <form method="GET" action="{{ route('buildings.index') }}" id="filterForm">
+    <form method="GET" action="{{ route('buildings.index') }}" id="filterForm"
+          data-live-filter="#buildings-results">
         <div class="filter-bar">
             <div class="filter-group" style="flex:1;min-width:200px;">
                 <label>Search</label>
                 <input type="text" name="search" value="{{ request('search') }}"
-                    placeholder="Property name, code…" oninput="debounceSubmit()">
+                    placeholder="Property name, code…">
             </div>
             <div class="filter-group">
                 <label>Property Type</label>
-                <select name="property_type" onchange="this.form.submit()">
+                <select name="property_type">
                     <option value="">All Types</option>
                     @foreach($buildingTypes as $type)
                         <option value="{{ $type }}" {{ request('property_type') == $type ? 'selected' : '' }}>{{ $type }}</option>
@@ -526,7 +527,7 @@
             </div>
             <div class="filter-group">
                 <label>Ownership</label>
-                <select name="type_of_ownership" onchange="this.form.submit()">
+                <select name="type_of_ownership">
                     <option value="">All Ownership</option>
                     @foreach($ownershipTypes as $own)
                         <option value="{{ $own }}" {{ request('type_of_ownership') == $own ? 'selected' : '' }}>{{ $own }}</option>
@@ -550,6 +551,10 @@
             </div>
         </div>
     </form>
+
+    {{-- Everything the filter changes, and nothing else: the stat cards above
+         count the whole portfolio, not the filtered page. --}}
+    <div id="buildings-results" data-live-results>
 
     {{-- ROWS VIEW --}}
     <div id="view-rows" class="view-panel">
@@ -825,6 +830,8 @@
         </div>
         {{ $buildings->links() }}
     </div>
+
+    </div>{{-- /buildings-results --}}
 
 </div>
 
@@ -1238,17 +1245,21 @@ function setView(mode) {
 }
 
 // Restore saved view on load
-(function() {
+function restoreView() {
     const saved = localStorage.getItem('buildings_view');
     if (saved === 'cards') setView('cards');
-})();
-
-// ── FILTER DEBOUNCE ───────────────────────────────────────
-let debounceTimer;
-function debounceSubmit() {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => document.getElementById('filterForm').submit(), 500);
 }
+restoreView();
+
+// Both panels are inside the swapped region, so a filtered result arrives
+// back at the default (rows). Put the reader's chosen view back on it.
+// The carousels themselves need nothing — they are inline handlers that look
+// their slides up by id — but the slide each card is parked on is tracked
+// here, and the fresh cards all arrive showing their first photo.
+document.addEventListener('live-filter:updated', function () {
+    restoreView();
+    Object.keys(photoState).forEach(function (k) { delete photoState[k]; });
+});
 
 // ── MODAL STATE ───────────────────────────────────────────
 let currentStep = 1;

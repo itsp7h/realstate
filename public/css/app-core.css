@@ -3319,6 +3319,19 @@ td.col-actions .action-btns { justify-content: flex-end; }
 }
 @keyframes spinner-turn { to { transform: rotate(360deg); } }
 
+/* A list whose filter is fetching (see data-live-filter in layouts/admin).
+   The rows stay in place and in their own geometry — replacing them with a
+   skeleton would collapse the page under the reader's cursor between one
+   keystroke and the next. They go quiet and stop taking clicks instead, so
+   nobody opens a row that is about to be replaced by a different one. */
+[data-live-results][aria-busy="true"] {
+    opacity: 0.55;
+    pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+    [data-live-results] { transition: opacity 0.12s ease; }
+}
+
 /* A button that is submitting: swap its icon for a spinner, keep its width. */
 .btn.is-loading { pointer-events: none; opacity: 0.75; }
 .btn.is-loading > i { display: none; }
