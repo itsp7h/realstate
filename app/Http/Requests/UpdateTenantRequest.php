@@ -22,6 +22,7 @@ class UpdateTenantRequest extends FormRequest
             'email'               => ['nullable', 'email', 'max:255'],
             'nationality_country' => ['nullable', 'string', 'max:100'],
             'address'             => ['nullable', 'string', 'max:500'],
+            'remarks'             => ['nullable', 'string', 'max:500'],
         ];
     }
 }

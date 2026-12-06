@@ -82,6 +82,17 @@
                     @error('description') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
+                <div class="form-group col-span-2">
+                    <label for="lc_remarks">Remarks</label>
+                    <textarea id="lc_remarks" name="remarks" rows="4" maxlength="500"
+                        class="{{ $errors->has('remarks') ? 'error' : '' }}"
+                        placeholder="e.g. Rent reviewed annually each January. Parking bay 14 included.">{{ old('remarks', null) }}</textarea>
+                    @error('remarks') <span class="field-error">{{ $message }}</span> @enderror
+                    {{-- The tenant's own remark shows beside this one on the
+                         contract page, so there is no need to copy theirs here. --}}
+                    <span class="form-text">Shown on this contract and on the tenant's profile. Up to 500 characters.</span>
+                </div>
+
             </div>
         </div>
     </div>
