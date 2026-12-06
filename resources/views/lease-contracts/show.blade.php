@@ -155,6 +155,27 @@
     </div>
 </div>
 
+{{-- ── REMARKS ─────────────────────────────────────────
+     Here rather than at the foot of the page: a note saying "pays late,
+     always chase on the 5th" changes how the rent terms below it read,
+     so it has to arrive before them. The tenant's own remark comes along
+     because it is about the same arrangement — see app-core §4.3d. --}}
+<x-remarks-panel :entries="array_filter([
+    [
+        'own'      => true,
+        'source'   => 'On this contract',
+        'value'    => $leaseContract->remarks,
+        'edit'     => route('lease-contracts.edit', $leaseContract),
+        'addLabel' => 'Add a remark to this contract',
+    ],
+    $leaseContract->tenant ? [
+        'source' => 'On the tenant — '.$leaseContract->tenant->name,
+        'href'   => route('tenants.show', $leaseContract->tenant),
+        'value'  => $leaseContract->tenant->remarks,
+        'edit'   => route('tenants.edit', $leaseContract->tenant),
+    ] : null,
+])" />
+
 {{-- ── PROPERTY LOCATION ─────────────────────────────────────── --}}
 <div class="card">
     <div class="card-header">

@@ -157,6 +157,36 @@
             </div>
         </div>
 
+        {{-- REMARKS --}}
+        <div class="card">
+            <div class="card-header">
+                <div class="card-header-icon"><i class="fa-solid fa-note-sticky"></i></div>
+                <div>
+                    <h3>Remarks</h3>
+                    <p>Anything worth knowing about this tenant, in your own words</p>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="form-grid">
+                    <div class="form-group col-span-2">
+                        {{-- The card header above is already the field's
+                             name; a second "Remarks" two lines under it
+                             labels nothing. Kept for screen readers,
+                             which do not see the header as a label. --}}
+                        <label for="tenant_remarks" class="sr-only">Remarks</label>
+                        <textarea id="tenant_remarks" name="remarks" rows="4" maxlength="500"
+                            class="{{ $errors->has('remarks') ? 'error' : '' }}"
+                            placeholder="e.g. Prefers to be contacted on WhatsApp. Pays in two instalments by arrangement.">{{ old('remarks', $tenant->remarks) }}</textarea>
+                        @error('remarks') <span class="field-error">{{ $message }}</span> @enderror
+                        {{-- This shows up on every one of the tenant's lease
+                             contracts too, so a note written here does not
+                             have to be repeated on each one. --}}
+                        <span class="form-text">Shown on this tenant and on each of their lease contracts. Up to 500 characters.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         {{-- ACTIONS --}}
         <div style="display:flex;gap:10px;justify-content:flex-end;padding-bottom:8px;">
             <a href="{{ route('tenants.index') }}" class="btn btn-outline">Cancel</a>

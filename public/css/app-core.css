@@ -1898,6 +1898,78 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus {
     font-size: var(--fs-sm); font-weight: 600; color: var(--text-primary);
 }
 
+/* ── §4.3d  Remarks ───────────────────────────────────────────
+     Free prose about a record — and, beside it, the prose written about the
+     records it is attached to. A lease's remarks page shows the tenant's as
+     well, and the tenant's shows every lease's, because a note about the
+     party and a note about the agreement answer the same question and
+     keeping them apart only means reading two screens.
+
+     That makes attribution the load-bearing part: two paragraphs sitting
+     together are useless if you cannot tell at a glance which record each
+     one belongs to. So every remark is introduced by its source, and the
+     rule down its left edge is accented on the record you are actually
+     looking at and neutral on the ones borrowed from elsewhere. Editing
+     always happens where the remark lives, so each borrowed one carries its
+     own link back.
+
+     Empty follows §4.3c: a remark that has not been written offers to be
+     written rather than announcing that it is missing — but only for the
+     record in hand. An empty note on some other record is not this page's
+     business and is dropped.
+
+     Markup:  .remark-stack > .remark[.is-own] > .remark-head + .remark-body  */
+.remark-stack { display: flex; flex-direction: column; gap: var(--sp-4); }
+/* Capped at a reading measure rather than the card's width. The head below
+   is a space-between row, so on a 1440px card the Edit link ends up a foot
+   of empty carpet away from the source it acts on. Bounding the remark
+   itself keeps the pair together and sets the prose to a readable line in
+   the same stroke. */
+.remark {
+    max-width: 72ch;
+    padding-left: 14px;
+    border-left: 3px solid var(--card-border);
+}
+.remark.is-own { border-left-color: var(--tone-accent-fg); }
+
+/* Source left, its edit link right. Baseline-aligned so the link sits on the
+   same line as the name it acts on, not on the box around it. */
+.remark-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: var(--sp-3); margin-bottom: 5px;
+}
+/* Deliberately not an eyebrow. This names whose remark follows, which is the
+   one thing the reader cannot infer from the prose — setting it in muted
+   small caps would file the answer below the question. */
+.remark-src {
+    font-size: var(--fs-sm); font-weight: 700; line-height: var(--lh-snug);
+    color: var(--text-secondary);
+}
+.remark-src a { color: inherit; text-decoration: none; }
+.remark-src a:hover { text-decoration: underline; }
+.remark-edit {
+    flex: none;
+    font-size: var(--fs-xs); font-weight: 600; text-decoration: none;
+    color: var(--tone-accent-fg);
+}
+.remark-edit:hover { text-decoration: underline; }
+
+/* pre-line keeps the line breaks somebody typed into the textarea: a remark
+   is often a short list, and reflowing it into a paragraph loses the list.
+   The measure is capped for the same reason body copy always is. */
+.remark-body {
+    margin: 0;
+    font-size: var(--fs-sm); line-height: var(--lh-base);
+    color: var(--text-primary);
+    white-space: pre-line; overflow-wrap: anywhere;
+}
+.remark-add {
+    font-size: var(--fs-sm); font-weight: 600;
+    color: var(--text-muted); text-decoration: none;
+}
+.remark-add:hover { color: var(--tone-accent-fg); }
+.remark-add > i { font-size: 9px; margin-left: 3px; opacity: .8; }
+
 /* ── §4.4  Stat cards ───────────────────────────────────────────────────────
      Was nine separate components (.stat-card, .pay-stat, .exp-stat,
      .inv-stat, .rev-stat, .ewa-stat, .dash-stat, .pl-stat, .bldg-stat) that

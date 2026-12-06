@@ -43,6 +43,7 @@ class LeaseContract extends Model
         'service_amount_bd_excl_vat',
         'vat_enabled',
         'vat_rate',
+        'remarks',
     ];
 
     protected $casts = [

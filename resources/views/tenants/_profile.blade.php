@@ -440,6 +440,26 @@
         ]" />
 
 </div>
+
+{{-- Remarks, under the two key/value cards rather than behind an eighth
+     tab — the bar is already seven wide and scrolls on a phone. Every
+     lease's remark comes along with the tenant's own, because "what do we
+     know about this person" and "what did we note on their agreement" are
+     one question asked from two places. See app-core §4.3d. --}}
+<x-remarks-panel :entries="array_merge([
+    [
+        'own'      => true,
+        'source'   => 'On this tenant',
+        'value'    => $tenant->remarks,
+        'edit'     => route('tenants.edit', [$tenant, 'focus' => 'remarks']),
+        'addLabel' => 'Add a remark to this tenant',
+    ],
+], $tenant->leaseContracts->map(fn ($tpLease) => [
+    'source' => 'On lease '.($tpLease->lease_agreement_no ?: '—'),
+    'href'   => route('lease-contracts.show', $tpLease),
+    'value'  => $tpLease->remarks,
+    'edit'   => route('lease-contracts.edit', $tpLease),
+])->all())" />
 </div>
 
 {{-- ===================== LEASE CONTRACTS TAB ===================== --}}
