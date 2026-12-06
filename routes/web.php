@@ -189,7 +189,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/buildings/{building}/images/reorder',                [BuildingImageController::class, 'reorder'])->name('buildings.images.reorder');
     Route::put('/buildings/{building}/settings', [BuildingController::class, 'updateSettings'])->name('buildings.settings.update');
     Route::get('/floors', [FloorController::class, 'globalIndex'])->name('floors.global');
-    Route::resource('buildings.floors', FloorController::class)->shallow()->except(['show']);
+    Route::resource('buildings.floors', FloorController::class)->shallow();
 
     // Custom field definitions apply app-wide (every building/unit form for
     // every user), so creating/removing one is kept to Admin only.

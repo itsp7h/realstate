@@ -69,7 +69,7 @@
             </thead>
             <tbody>
                 @forelse($floors as $floor)
-                <tr>
+                <tr data-href="{{ route('floors.show', $floor) }}">
                     <td data-label="Floor Name">
                         <div style="font-family:'Outfit',sans-serif;font-weight:700;font-size:14px;">
                             {{ $floor->floor_name }}
@@ -103,7 +103,7 @@
                             <span style="color:var(--text-muted);">—</span>
                         @endif
                     </td>
-                    <td data-label="Actions">
+                    <td data-label="Actions" onclick="event.stopPropagation()">
                         @include('partials.row-actions', ['label' => 'Actions for '.$floor->floor_name, 'items' => [
                             ['label' => 'Edit floor',   'icon' => 'fa-pen-to-square', 'url' => route('floors.edit', $floor)],
                             ['sep' => true],

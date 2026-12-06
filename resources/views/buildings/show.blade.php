@@ -793,7 +793,7 @@ if (window.pmInitHeroParallax) {
                                             $floorLet   = $floorUnits->filter(fn ($u) => $u->activeContract !== null)->count();
                                             $floorPct   = $floorTotal > 0 ? round($floorLet / $floorTotal * 100) : 0;
                                         @endphp
-                                        <tr data-href="{{ route('floors.edit', $floor) }}">
+                                        <tr data-href="{{ route('floors.show', $floor) }}">
                                             <td data-label="Floor" class="cell-title">{{ $floor->floor_name }}</td>
                                             <td data-label="Code">@if($floor->floor_code)<span class="badge badge-gray">{{ $floor->floor_code }}</span>@else<span class="cell-muted">—</span>@endif</td>
                                             <td data-label="Block">{{ $floor->block_name ?? '—' }}</td>
@@ -1159,7 +1159,8 @@ if (window.pmInitHeroParallax) {
                     </div>
                     <div class="form-group">
                         <label for="af_total_units">Total Units</label>
-                        <input id="af_total_units" type="number" name="total_no_of_units" value="{{ old('total_no_of_units') }}" min="1">
+                        <input id="af_total_units" type="number" name="total_no_of_units" value="{{ old('total_no_of_units') }}" min="1" max="{{ \App\Services\FloorUnitPlanner::MAX_UNITS }}">
+                        <span class="form-text">This many units are created with the floor.</span>
                     </div>
                     <div class="form-group">
                         <label for="af_block_name">Block Name</label>
