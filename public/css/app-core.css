@@ -1934,8 +1934,12 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus {
 
 /* Source left, its edit link right. Baseline-aligned so the link sits on the
    same line as the name it acts on, not on the box around it. */
+/* flex-start, not space-between: Edit acts on the name beside it, and on a
+   1440px card space-between files it a hand's width away from the only word
+   that says what it edits. The source still takes the slack, so once the row
+   is full -- a long tenant name on a phone -- Edit lands hard right anyway. */
 .remark-head {
-    display: flex; align-items: baseline; justify-content: space-between;
+    display: flex; align-items: baseline; justify-content: flex-start;
     gap: var(--sp-3); margin-bottom: 5px;
 }
 /* Deliberately not an eyebrow. This names whose remark follows, which is the
@@ -1953,6 +1957,18 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus {
     color: var(--tone-accent-fg);
 }
 .remark-edit:hover { text-decoration: underline; }
+
+/* Which flat, in which building. The agreement number is the filing
+   system's name for a lease; this is the name anybody actually uses for
+   it, and on a tenant holding five leases it is the only line that tells
+   them apart. Quiet, because it identifies the remark rather than being
+   the remark — but above the prose, because you need to know what you
+   are reading about before you read it. */
+.remark-meta {
+    margin: -1px 0 6px;
+    font-size: var(--fs-xs); line-height: var(--lh-snug);
+    color: var(--text-muted);
+}
 
 /* pre-line keeps the line breaks somebody typed into the textarea: a remark
    is often a short list, and reflowing it into a paragraph loses the list.

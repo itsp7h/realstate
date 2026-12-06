@@ -160,19 +160,24 @@
      always chase on the 5th" changes how the rent terms below it read,
      so it has to arrive before them. The tenant's own remark comes along
      because it is about the same arrangement — see app-core §4.3d. --}}
+{{-- The contract's own remark names the flat and building it covers. The
+     property location card further down says the same thing, but a reader
+     should not have to scroll past the remark to learn what it is about. --}}
 <x-remarks-panel :entries="array_filter([
     [
         'own'      => true,
         'source'   => 'On this contract',
+        'meta'     => $leaseContract->place ?: null,
         'value'    => $leaseContract->remarks,
-        'edit'     => route('lease-contracts.edit', $leaseContract),
+        'edit'     => route('lease-contracts.edit', [$leaseContract, 'focus' => 'remarks']),
         'addLabel' => 'Add a remark to this contract',
     ],
     $leaseContract->tenant ? [
         'source' => 'On the tenant — '.$leaseContract->tenant->name,
+        'meta'   => 'Shows on every lease this tenant holds',
         'href'   => route('tenants.show', $leaseContract->tenant),
         'value'  => $leaseContract->tenant->remarks,
-        'edit'   => route('tenants.edit', $leaseContract->tenant),
+        'edit'   => route('tenants.edit', [$leaseContract->tenant, 'focus' => 'remarks']),
     ] : null,
 ])" />
 

@@ -94,9 +94,15 @@
                         class="{{ $errors->has('remarks') ? 'error' : '' }}"
                         placeholder="e.g. Rent reviewed annually each January. Parking bay 14 included.">{{ old('remarks', $leaseContract->remarks) }}</textarea>
                     @error('remarks') <span class="field-error">{{ $message }}</span> @enderror
-                    {{-- The tenant's own remark shows beside this one on the
-                         contract page, so there is no need to copy theirs here. --}}
-                    <span class="form-text">Shown on this contract and on the tenant's profile. Up to 500 characters.</span>
+                    {{-- Name the flat and building outright. Somebody who
+                         arrived here from a tenant holding five leases needs
+                         to know which one they have landed on before they
+                         start typing, not after they save. The tenant's own
+                         remark shows beside this one on the contract page,
+                         so there is no need to copy theirs here. --}}
+                    <span class="form-text">
+                        About {{ $leaseContract->place ?: 'this lease' }}. Shown on this lease and on the tenant's profile. Up to 500 characters.
+                    </span>
                 </div>
 
             </div>
@@ -460,5 +466,18 @@ vatEnabledInput.addEventListener('change', function() {
     vatRateWrap.style.display = this.checked ? '' : 'none';
     vatEnabledFallback.disabled = this.checked;
 });
+
+/* The remarks panel's "Add a remark to this lease" links arrive as
+   ?focus=remarks. Somebody who tapped Add next to a named flat has already
+   said which field they mean; making them find it again in a form of forty
+   is asking the question twice. Matches the tenant edit form. */
+(function () {
+    const want = new URLSearchParams(location.search).get('focus');
+    if (! want) return;
+    const field = document.querySelector(`[name="${CSS.escape(want)}"]`);
+    if (! field) return;
+    field.scrollIntoView({block: 'center', behavior: 'instant'});
+    field.focus({preventScroll: true});
+})();
 </script>
 @endpush
