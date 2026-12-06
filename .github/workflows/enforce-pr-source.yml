@@ -19,7 +19,18 @@ jobs:
       - name: Verify PR source branch
         env:
           HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
+          # The `branches: [main]` filter above already keeps this job off
+          # PRs aimed anywhere else -- but a re-run replays the ORIGINAL
+          # event payload, so re-running after retargeting a PR at
+          # development replayed base=main and failed again, with a message
+          # telling you to do the thing you had just done. Check the base
+          # here too so the job answers for the PR as it now stands.
+          if [[ "$BASE_REF" != "main" ]]; then
+            echo "OK: this PR targets '$BASE_REF', not main -- nothing to enforce."
+            exit 0
+          fi
           if [[ "$HEAD_REF" == "development" ]]; then
             echo "OK: PR is from development."
             exit 0
