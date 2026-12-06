@@ -35,6 +35,8 @@ class RemarksTest extends TestCase
             'lease_agreement_no' => 'LC-0001',
             'tenant_id'          => $tenant->id,
             'tenant_name'        => $tenant->name,
+            'property_name'      => 'Miknas Plaza 2',
+            'unit'               => 'MP2 - 21',
             'lease_start_date'   => '2026-01-01',
             'lease_end_date'     => '2026-12-31',
         ], $attrs));
@@ -191,6 +193,7 @@ class RemarksTest extends TestCase
         $this->contract($tenant, ['remarks' => 'First lease note.']);
         $this->contract($tenant, [
             'lease_agreement_no' => 'LC-0002',
+            'unit'               => 'MP2 - 22',
             'remarks'            => 'Second lease note.',
         ]);
 
@@ -200,8 +203,12 @@ class RemarksTest extends TestCase
             ->assertSee('First lease note.')
             ->assertSee('Second lease note.')
             ->assertSee('On this tenant')
-            ->assertSee('On lease LC-0001')
-            ->assertSee('On lease LC-0002');
+            // Each lease is introduced by the flat it covers, so two notes on
+            // one tenant can be told apart without opening either contract.
+            ->assertSee('MP2 - 21, Miknas Plaza 2')
+            ->assertSee('MP2 - 22, Miknas Plaza 2')
+            ->assertSee('Lease LC-0001')
+            ->assertSee('Lease LC-0002');
     }
 
     public function test_another_tenants_remark_does_not_appear_on_this_contract(): void
@@ -307,5 +314,139 @@ class RemarksTest extends TestCase
         $this->get(route('tenants.index'))
             ->assertOk()
             ->assertSee('name="remarks"', false);
+    }
+
+    // ── Which flat, in which building ───────────────────────────────────
+    //
+    // A remark on a lease is already tied to a flat and a building, because
+    // the lease is. What was missing was any sign of it on screen: the panel
+    // named leases by agreement number, which is what the filing cabinet
+    // calls them, and hid every lease nobody had written on yet -- so there
+    // was no way to aim a remark at one particular flat.
+
+    public function test_a_lease_is_named_by_its_flat_and_building(): void
+    {
+        $tenant = $this->tenant();
+        $this->contract($tenant, ['remarks' => 'Handover snags still open.']);
+
+        $this->get(route('tenants.show', $tenant))
+            ->assertOk()
+            ->assertSee('MP2 - 21, Miknas Plaza 2')
+            // The agreement number is still there, demoted to fine print.
+            ->assertSee('Lease LC-0001');
+    }
+
+    public function test_every_lease_offers_a_remark_even_with_nothing_written_on_it(): void
+    {
+        $tenant = $this->tenant();
+        $lease  = $this->contract($tenant);   // no remark at all
+
+        $this->get(route('tenants.show', $tenant))
+            ->assertOk()
+            ->assertSee('MP2 - 21, Miknas Plaza 2')
+            ->assertSee('Add a remark to this lease')
+            // and the door leads to that lease's own form, on that field
+            ->assertSee(route('lease-contracts.edit', [$lease, 'focus' => 'remarks']), false);
+    }
+
+    /** The whole point: five leases, five places, each separately writable. */
+    public function test_a_tenant_in_two_buildings_can_tell_their_leases_apart(): void
+    {
+        $tenant = $this->tenant();
+
+        $shop = $this->contract($tenant, [
+            'lease_agreement_no' => 'LA/0381',
+            'property_name'      => 'P7H Muharraq Bldg. 2',
+            'unit'               => 'P7H-1130N-Shop4',
+        ]);
+        $office = $this->contract($tenant, [
+            'lease_agreement_no' => 'LA/0246',
+            'remarks'            => 'AC serviced in March.',
+        ]);
+
+        $this->get(route('tenants.show', $tenant))
+            ->assertOk()
+            ->assertSee('P7H-1130N-Shop4, P7H Muharraq Bldg. 2')
+            ->assertSee('MP2 - 21, Miknas Plaza 2')
+            ->assertSee(route('lease-contracts.edit', [$shop, 'focus' => 'remarks']), false)
+            ->assertSee(route('lease-contracts.edit', [$office, 'focus' => 'remarks']), false);
+    }
+
+    public function test_the_contract_page_names_the_flat_its_remark_covers(): void
+    {
+        $tenant   = $this->tenant();
+        $contract = $this->contract($tenant, ['remarks' => 'Parking bay 14 included.']);
+
+        $this->get(route('lease-contracts.show', $contract))
+            ->assertOk()
+            ->assertSee('On this contract')
+            ->assertSee('MP2 - 21, Miknas Plaza 2');
+    }
+
+    public function test_the_contract_form_says_which_flat_the_remark_is_for(): void
+    {
+        $tenant   = $this->tenant();
+        $contract = $this->contract($tenant);
+
+        $this->get(route('lease-contracts.edit', $contract))
+            ->assertOk()
+            ->assertSee('About MP2 - 21, Miknas Plaza 2.');
+    }
+
+    public function test_the_tenant_form_says_the_remark_rides_on_every_lease(): void
+    {
+        $tenant = $this->tenant();
+
+        $this->get(route('tenants.edit', $tenant))
+            ->assertOk()
+            ->assertSee('shows on every lease they hold')
+            ->assertSee('belongs on that lease instead');
+    }
+
+    // ── The place itself ────────────────────────────────────────────────
+
+    public function test_the_place_reads_flat_then_building(): void
+    {
+        $tenant = $this->tenant();
+
+        $this->assertSame(
+            'MP2 - 21, Miknas Plaza 2',
+            $this->contract($tenant)->place,
+        );
+    }
+
+    /** 12 imported contracts have no unit, 4 have no building either. */
+    public function test_the_place_drops_whichever_half_the_import_lost(): void
+    {
+        $tenant = $this->tenant();
+
+        $this->assertSame(
+            'Miknas Plaza 2',
+            $this->contract($tenant, ['unit' => null])->place,
+        );
+        $this->assertSame(
+            'MP2 - 21',
+            $this->contract($tenant, ['lease_agreement_no' => 'LC-0002', 'property_name' => null])->place,
+        );
+        $this->assertSame(
+            '',
+            $this->contract($tenant, ['lease_agreement_no' => 'LC-0003', 'unit' => null, 'property_name' => null])->place,
+        );
+    }
+
+    public function test_a_lease_with_no_place_falls_back_to_its_agreement_number(): void
+    {
+        $tenant = $this->tenant();
+        $this->contract($tenant, [
+            'lease_agreement_no' => 'LA/0238',
+            'unit'               => null,
+            'property_name'      => null,
+            'remarks'            => 'Nothing on file about where this is.',
+        ]);
+
+        $this->get(route('tenants.show', $tenant))
+            ->assertOk()
+            ->assertSee('Lease LA/0238')
+            ->assertSee('Nothing on file about where this is.');
     }
 }

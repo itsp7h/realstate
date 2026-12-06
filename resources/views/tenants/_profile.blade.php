@@ -446,6 +446,10 @@
      lease's remark comes along with the tenant's own, because "what do we
      know about this person" and "what did we note on their agreement" are
      one question asked from two places. See app-core §4.3d. --}}
+{{-- Every lease is listed, written on or not. A lease nobody has written
+     on yet is precisely the one somebody is hunting for a way to annotate,
+     and each is named by its flat and building rather than its agreement
+     number, which is what the filing cabinet calls it. --}}
 <x-remarks-panel :entries="array_merge([
     [
         'own'      => true,
@@ -454,12 +458,20 @@
         'edit'     => route('tenants.edit', [$tenant, 'focus' => 'remarks']),
         'addLabel' => 'Add a remark to this tenant',
     ],
-], $tenant->leaseContracts->map(fn ($tpLease) => [
-    'source' => 'On lease '.($tpLease->lease_agreement_no ?: '—'),
-    'href'   => route('lease-contracts.show', $tpLease),
-    'value'  => $tpLease->remarks,
-    'edit'   => route('lease-contracts.edit', $tpLease),
-])->all())" />
+], $tenant->leaseContracts->map(function ($tpLease) {
+    $tpPlace = $tpLease->place;
+    $tpNo    = 'Lease '.($tpLease->lease_agreement_no ?: '—');
+
+    return [
+        'offer'    => true,
+        'source'   => $tpPlace ?: $tpNo,
+        'meta'     => $tpPlace ? $tpNo : null,
+        'href'     => route('lease-contracts.show', $tpLease),
+        'value'    => $tpLease->remarks,
+        'edit'     => route('lease-contracts.edit', [$tpLease, 'focus' => 'remarks']),
+        'addLabel' => 'Add a remark to this lease',
+    ];
+})->all())" />
 </div>
 
 {{-- ===================== LEASE CONTRACTS TAB ===================== --}}

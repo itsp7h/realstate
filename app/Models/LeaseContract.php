@@ -76,6 +76,22 @@ class LeaseContract extends Model
         });
     }
 
+    /**
+     * Where this lease is, in the words somebody would use at the counter:
+     * the flat first, then the building it sits in.
+     *
+     * Both are plain columns on the row rather than a hop through
+     * `propertyUnit` — `unit_id` is null on 12 of the imported contracts
+     * while `unit` and `property_name` survived the import, so reading the
+     * relation would blank out exactly the rows that need naming most.
+     */
+    protected function place(): Attribute
+    {
+        return Attribute::make(get: fn () => collect([$this->unit, $this->property_name])
+            ->filter(fn ($part) => filled($part))
+            ->implode(', '));
+    }
+
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);

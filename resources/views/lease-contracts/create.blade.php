@@ -88,9 +88,14 @@
                         class="{{ $errors->has('remarks') ? 'error' : '' }}"
                         placeholder="e.g. Rent reviewed annually each January. Parking bay 14 included.">{{ old('remarks', null) }}</textarea>
                     @error('remarks') <span class="field-error">{{ $message }}</span> @enderror
-                    {{-- The tenant's own remark shows beside this one on the
-                         contract page, so there is no need to copy theirs here. --}}
-                    <span class="form-text">Shown on this contract and on the tenant's profile. Up to 500 characters.</span>
+                    {{-- No place to name yet: the unit is chosen further down
+                         this same form. Say what the remark is tied to instead,
+                         so nobody puts a note about the tenant in here. The
+                         tenant's own remark shows beside this one on the
+                         contract page, so there is no need to copy theirs. --}}
+                    <span class="form-text">
+                        About this lease and the flat it covers. Shown on this lease and on the tenant's profile. Up to 500 characters.
+                    </span>
                 </div>
 
             </div>
