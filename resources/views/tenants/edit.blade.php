@@ -178,10 +178,14 @@
                             class="{{ $errors->has('remarks') ? 'error' : '' }}"
                             placeholder="e.g. Prefers to be contacted on WhatsApp. Pays in two instalments by arrangement.">{{ old('remarks', $tenant->remarks) }}</textarea>
                         @error('remarks') <span class="field-error">{{ $message }}</span> @enderror
-                        {{-- This shows up on every one of the tenant's lease
-                             contracts too, so a note written here does not
-                             have to be repeated on each one. --}}
-                        <span class="form-text">Shown on this tenant and on each of their lease contracts. Up to 500 characters.</span>
+                        {{-- Say what this remark covers, because the scope
+                             is the whole question: it rides along on every
+                             lease the tenant holds, which is wrong for
+                             anything about one particular flat. The tenant's
+                             profile lists each lease with its own Add link. --}}
+                        <span class="form-text">
+                            About the tenant themselves, so it shows on every lease they hold. A note about one particular flat belongs on that lease instead. Up to 500 characters.
+                        </span>
                     </div>
                 </div>
             </div>
