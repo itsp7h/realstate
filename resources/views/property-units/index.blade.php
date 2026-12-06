@@ -248,15 +248,16 @@
 {{-- FILTER + TABLE --}}
 <div class="table-card m-hide-desktop-index">
 
-    <form method="GET" action="{{ route('property-units.index') }}" id="filterForm">
+    <form method="GET" action="{{ route('property-units.index') }}" id="filterForm"
+          data-live-filter="#units-results">
         <div class="filter-bar">
             <div class="filter-group" style="flex:1;min-width:180px;">
                 <label>Search</label>
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Unit name, description…" oninput="debounceSubmit()">
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Unit name, description…">
             </div>
             <div class="filter-group">
                 <label>Property</label>
-                <select name="property_code" onchange="this.form.submit()">
+                <select name="property_code">
                     <option value="">All Properties</option>
                     @foreach(['AAL','MP1','MP2','MP3','MP4','MP5'] as $code)
                         <option value="{{ $code }}" {{ request('property_code') == $code ? 'selected' : '' }}>{{ $code }}</option>
@@ -265,7 +266,7 @@
             </div>
             <div class="filter-group">
                 <label>Unit Type</label>
-                <select name="unit_type" onchange="this.form.submit()">
+                <select name="unit_type">
                     <option value="">All Types</option>
                     @foreach(['Studio','1BHK','2BHK','3BHK','4BHK','Commercial'] as $type)
                         <option value="{{ $type }}" {{ request('unit_type') == $type ? 'selected' : '' }}>{{ $type }}</option>
@@ -274,7 +275,7 @@
             </div>
             <div class="filter-group">
                 <label>Condition</label>
-                <select name="unit_condition" onchange="this.form.submit()">
+                <select name="unit_condition">
                     <option value="">All Conditions</option>
                     @foreach(['Furnished','Fitted','Semi-Furnished','Unfurnished'] as $cond)
                         <option value="{{ $cond }}" {{ request('unit_condition') == $cond ? 'selected' : '' }}>{{ $cond }}</option>
@@ -283,7 +284,7 @@
             </div>
             <div class="filter-group">
                 <label>Occupancy</label>
-                <select name="occupancy" onchange="this.form.submit()">
+                <select name="occupancy">
                     <option value="">All Units</option>
                     <option value="occupied" {{ request('occupancy') === 'occupied' ? 'selected' : '' }}>Occupied</option>
                     <option value="vacant"   {{ request('occupancy') === 'vacant'   ? 'selected' : '' }}>Vacant</option>
@@ -296,6 +297,10 @@
             </div>
         </div>
     </form>
+
+    {{-- The filtered list. The stat cards above it count every unit,
+         not the filtered page, so they stay put. --}}
+    <div id="units-results" data-live-results>
 
     <div class="table-wrap">
         <table>
@@ -384,6 +389,8 @@
         </div>
         {{ $units->links() }}
     </div>
+
+    </div>{{-- /units-results --}}
 </div>
 
 {{-- ═══════════════════════════════════════════════════════
@@ -878,11 +885,9 @@
 @push('scripts')
 <script>
 // ── FILTER ───────────────────────────────────────────────
-let debounceTimer;
-function debounceSubmit() {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => document.getElementById('filterForm').submit(), 500);
-}
+/* The search field used to submit this form on a 500ms debounce, which is
+   what made typing feel like it froze. The form is now marked
+   data-live-filter and the shared handler in layouts/admin owns it. */
 
 // ── MODAL STATE ──────────────────────────────────────────
 let uCurrentStep = 1;
