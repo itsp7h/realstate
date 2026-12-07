@@ -395,6 +395,28 @@
                 </div>
             </div>
 
+            {{-- Sits next to the cap because the two are read together: the
+                 cap is what the tenant owes up to, this is the account the
+                 bill arrives against. Not an input -- the account belongs to
+                 the unit, and a second editable copy here would drift. --}}
+            <div class="detail-item">
+                <div class="detail-label">EWA Account No.</div>
+                {{-- Deliberately quieter than the figures beside it: this is a
+                     reference to copy onto a bill, not a quantity to compare.
+                     Tabular figures so the digits line up and transcribe
+                     cleanly. --}}
+                <div class="detail-value" style="font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:0.03em;">
+                    @if($leaseContract->ewa_account_no)
+                        {{ $leaseContract->ewa_account_no }}
+                    @elseif($leaseContract->propertyUnit)
+                        <a href="{{ route('property-units.edit', $leaseContract->propertyUnit) }}"
+                           style="font-size:14px;">Add it on the unit</a>
+                    @else
+                        <span class="empty" style="font-size:14px;">Not set</span>
+                    @endif
+                </div>
+            </div>
+
             <div class="detail-item">
                 <div class="detail-label">VAT</div>
                 <div class="detail-value" style="font-family:'Outfit',sans-serif;font-size:18px;font-weight:800;">
