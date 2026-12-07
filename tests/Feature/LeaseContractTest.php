@@ -528,4 +528,191 @@ class LeaseContractTest extends TestCase
         $this->assertEquals(10.0, $withVat->effective_vat_rate);
         $this->assertEquals(0.0, $withoutVat->effective_vat_rate);
     }
+
+    // ── EWA ACCOUNT ON THE LEASE ─────────────────────────────────
+
+    /**
+     * The account belongs to the unit. A lease shows it so whoever is
+     * handling a bill does not have to go looking, but never stores its own
+     * copy — see LeaseContract::ewaAccountNo().
+     */
+    private function unitWithAccount(?string $account, array $overrides = []): \App\Models\PropertyUnit
+    {
+        return \App\Models\PropertyUnit::create(array_merge([
+            'unit_name'         => 'MP2 - 84',
+            'property_name'     => 'Miknas Plaza 2',
+            'property_code'     => 'MP2',
+            'electricity_ac_no' => $account,
+        ], $overrides));
+    }
+
+    public function test_lease_reads_the_ewa_account_from_its_unit(): void
+    {
+        $unit  = $this->unitWithAccount('1042393296');
+        $lease = LeaseContract::create($this->minimalData([
+            'unit_id' => $unit->id,
+            'unit'    => 'MP2 - 84',
+        ]));
+
+        $this->assertSame('1042393296', $lease->ewa_account_no);
+    }
+
+    public function test_lease_finds_the_account_by_unit_name_when_unit_id_is_null(): void
+    {
+        // 12 imported contracts have no unit_id but do carry `unit` and
+        // `property_code`. Those are exactly the rows someone chasing a bill
+        // would open, so the lookup must not depend on the relation.
+        $this->unitWithAccount('1042393296');
+
+        $lease = LeaseContract::create($this->minimalData([
+            'unit_id'       => null,
+            'unit'          => 'MP2 - 84',
+            'property_code' => 'MP2',
+        ]));
+
+        $this->assertSame('1042393296', $lease->ewa_account_no);
+    }
+
+    public function test_the_name_lookup_does_not_cross_buildings(): void
+    {
+        // Two buildings can both have a flat called "84".
+        $this->unitWithAccount('1042393296', ['property_code' => 'MP2']);
+        $this->unitWithAccount('9999999999', ['property_code' => 'MP3']);
+
+        $lease = LeaseContract::create($this->minimalData([
+            'unit_id'       => null,
+            'unit'          => 'MP2 - 84',
+            'property_code' => 'MP3',
+        ]));
+
+        $this->assertSame('9999999999', $lease->ewa_account_no);
+    }
+
+    public function test_ewa_account_is_null_when_the_unit_has_none(): void
+    {
+        $unit  = $this->unitWithAccount(null);
+        $lease = LeaseContract::create($this->minimalData([
+            'unit_id' => $unit->id,
+            'unit'    => 'MP2 - 84',
+        ]));
+
+        $this->assertNull($lease->ewa_account_no);
+    }
+
+    public function test_a_unit_with_no_account_never_borrows_a_namesakes(): void
+    {
+        // Caught on screen, not by the first version of these tests: a lease
+        // whose own unit has no account fell through to the name lookup and
+        // printed the account of a different building's flat of the same
+        // name. A linked unit is the answer, blank included.
+        $mine = $this->unitWithAccount(null, ['unit_name' => 'MP2 - 13', 'property_code' => 'MP2']);
+        $this->unitWithAccount('1042396083', ['unit_name' => 'MP2 - 13', 'property_code' => 'MP3']);
+
+        $lease = LeaseContract::create($this->minimalData([
+            'unit_id'       => $mine->id,
+            'unit'          => 'MP2 - 13',
+            'property_code' => 'MP2',
+        ]));
+
+        $this->assertNull($lease->ewa_account_no);
+    }
+
+    public function test_the_name_lookup_falls_back_to_property_name(): void
+    {
+        // Some imported leases carry property_name but no property_code.
+        // The unit always has a code -- the column is NOT NULL -- so the
+        // match has to be made on the name both sides do have.
+        $this->unitWithAccount('1042396083', ['unit_name' => 'MP2 - 13', 'property_code' => 'MP2']);
+
+        $lease = LeaseContract::create($this->minimalData([
+            'unit_id'       => null,
+            'unit'          => 'MP2 - 13',
+            'property_code' => null,
+            'property_name' => 'Miknas Plaza 2',
+        ]));
+
+        $this->assertSame('1042396083', $lease->ewa_account_no);
+    }
+
+    public function test_the_name_lookup_refuses_to_guess_without_a_building(): void
+    {
+        $this->unitWithAccount('1042396083', ['unit_name' => 'MP2 - 13']);
+
+        $lease = LeaseContract::create($this->minimalData([
+            'unit_id'       => null,
+            'unit'          => 'MP2 - 13',
+            'property_code' => null,
+            'property_name' => null,
+        ]));
+
+        $this->assertNull($lease->ewa_account_no);
+    }
+
+    public function test_the_name_lookup_refuses_to_guess_when_two_units_match(): void
+    {
+        // A duplicated roster row would otherwise print whichever came first.
+        $this->unitWithAccount('1042396083', ['unit_name' => 'MP2 - 13', 'property_code' => 'MP2']);
+        $this->unitWithAccount('9999999999', ['unit_name' => 'MP2 - 13', 'property_code' => 'MP2']);
+
+        $lease = LeaseContract::create($this->minimalData([
+            'unit_id'       => null,
+            'unit'          => 'MP2 - 13',
+            'property_code' => 'MP2',
+        ]));
+
+        $this->assertNull($lease->ewa_account_no);
+    }
+
+    public function test_ewa_account_is_null_when_the_lease_names_no_unit(): void
+    {
+        $lease = LeaseContract::create($this->minimalData(['unit_id' => null, 'unit' => null]));
+
+        $this->assertNull($lease->ewa_account_no);
+    }
+
+    public function test_contract_page_shows_the_ewa_account(): void
+    {
+        $unit  = $this->unitWithAccount('1042393296');
+        $lease = LeaseContract::create($this->minimalData([
+            'unit_id' => $unit->id,
+            'unit'    => 'MP2 - 84',
+        ]));
+
+        $this->get(route('lease-contracts.show', $lease))
+            ->assertStatus(200)
+            ->assertSee('EWA Account No.')
+            ->assertSee('1042393296');
+    }
+
+    public function test_contract_page_points_at_the_unit_when_no_account_is_recorded(): void
+    {
+        // An empty field that just says "Not set" leaves the reader stuck;
+        // the account is only editable on the unit, so say so.
+        $unit  = $this->unitWithAccount(null);
+        $lease = LeaseContract::create($this->minimalData([
+            'unit_id' => $unit->id,
+            'unit'    => 'MP2 - 84',
+        ]));
+
+        $this->get(route('lease-contracts.show', $lease))
+            ->assertStatus(200)
+            ->assertSee('Add it on the unit')
+            ->assertSee(route('property-units.edit', $unit));
+    }
+
+    public function test_the_lease_form_does_not_offer_an_ewa_account_field(): void
+    {
+        // One owner for the value: the unit. A second input here would let
+        // the two drift apart with no way to tell which is right.
+        $unit  = $this->unitWithAccount('1042393296');
+        $lease = LeaseContract::create($this->minimalData([
+            'unit_id' => $unit->id,
+            'unit'    => 'MP2 - 84',
+        ]));
+
+        $this->get(route('lease-contracts.edit', $lease))
+            ->assertStatus(200)
+            ->assertDontSee('name="electricity_ac_no"', false)
+            ->assertDontSee('name="ewa_account_no"', false);
+    }
 }

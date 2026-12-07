@@ -92,6 +92,51 @@ class LeaseContract extends Model
             ->implode(', '));
     }
 
+    /**
+     * The EWA account the flat's electricity is billed under.
+     *
+     * It belongs to the unit, not to the lease -- the account outlives any
+     * one tenancy -- so this reads through rather than storing a second copy
+     * that could drift from the unit's own record.
+     *
+     * The relation is tried first, then a lookup by the unit name the lease
+     * carries: `unit_id` is null on 12 of the imported contracts while `unit`
+     * and `property_code` survived, and those are the rows most likely to be
+     * consulted for a bill.
+     */
+    protected function ewaAccountNo(): Attribute
+    {
+        return Attribute::make(get: function () {
+            // When the lease points at a real unit row, that row is the
+            // answer -- including when it has no account recorded. Falling
+            // through to the name lookup here would find a *different* unit
+            // that happens to share the name (several buildings have a flat
+            // "13") and print a stranger's account against this lease.
+            if ($this->propertyUnit !== null) {
+                return $this->propertyUnit->electricity_ac_no;
+            }
+
+            // Without a building to narrow by, a flat name alone is not
+            // enough: "13" exists in most of them. An account printed against
+            // the wrong flat is worse than no account at all, so say nothing.
+            if (blank($this->unit) || (blank($this->property_code) && blank($this->property_name))) {
+                return null;
+            }
+
+            $matches = PropertyUnit::query()
+                ->where('unit_name', $this->unit)
+                ->when(
+                    filled($this->property_code),
+                    fn ($q) => $q->where('property_code', $this->property_code),
+                    fn ($q) => $q->where('property_name', $this->property_name),
+                )
+                ->limit(2)
+                ->pluck('electricity_ac_no');
+
+            return $matches->count() === 1 ? $matches->first() : null;
+        })->shouldCache();
+    }
+
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
