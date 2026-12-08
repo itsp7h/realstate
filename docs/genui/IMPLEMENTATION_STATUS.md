@@ -17,7 +17,7 @@ Persistent checklist (§2). `[x]` done and verified · `[~]` partial · `[ ]` no
 - [x] M11 Presentation PDF, speaker notes (TXT/MD/DOCX/PDF) and **editable PPTX** (see below). Opening the PPTX in PowerPoint / LibreOffice Impress is **not yet tested** (neither is on this server)
 - [~] M12 Narration — scripts, SRT/VTT, transcript, sync manifest with *estimated* timing; **no TTS audio** (no engine installed)
 - [~] M13 Package ZIP done (slides PDF + PPTX when the engine is present, notes, scripts, subtitles, metadata, README); publishing centre UI is the document page's Downloads list; video not enabled
-- [~] M14 Security — owner-only everywhere (404), CSV-injection guard, PDF renderer network-blocked, token hashing; review pass pending
+- [x] M14 Security — owner-only everywhere (404), CSV-injection guard, PDF renderer network-blocked, token hashing; independent review done and its findings fixed (see below)
 - [~] M15 E2E + visual QA — scratch-environment screenshots of reports, decks, PDFs and pages; delivery report pending
 
 ## PowerPoint export (M11)
@@ -77,4 +77,25 @@ Persistent checklist (§2). `[x]` done and verified · `[~]` partial · `[ ]` no
   - No company record is read, and a dataset the role cannot read is not faked either.
 - **Save to library**: validates again and stores a normal document (origin `playground`). From there, PDF/PPTX/package exports are tested the same way as any document.
 - Not in the playground: voice samples and audio generation (no voice engine on this server, see M12), and simulated MCP display targeting (use a real assistant connection and the Screens page).
+
+## Security review fixes (M14)
+
+An independent read-only review of this branch found no cross-user data access or XSS. Its other findings are fixed:
+
+| Finding | Fix |
+|---|---|
+| A non-admin could not revoke their own MCP key: the app blocks DELETE for non-admins, so a leaked key kept working. | Revoke is `POST /ai-reports/connections/{id}/revoke`. Admins see everyone's active connections and can revoke any of them. Every key now expires (30 days, 90 days or a year; "never" removed). Library Delete is shown only to roles that may delete. |
+| Unlimited failed MCP logins, each writing an audit row. | Per-address failure limit (20 per 10 minutes, then 429 before any lookup), one audit row per address per window, and a per-address throttle ahead of authentication. |
+| One user or assistant could tie up every PHP worker (5). | Server-wide cap of 2 concurrent Chromium exports (`limits.concurrent_render_jobs`, 429 "server busy"). At most 2 assistant calls wait for a browser at once (`display.max_concurrent_waits`, expiring lock slots; others return at once). 1,000 documents per person (`limits.max_documents_per_user`). |
+| Retention was never enforced. | `genui:prune`, scheduled daily at 03:30, removes expired export files, snapshots used only by those exports, stale screens, undelivered events, and activity older than 180 days. Snapshots kept on purpose stay. Expired downloads answer 410 even before the clean-up runs. |
+| "Presentations off" and disabled component categories only hid things from discovery. | Both are enforced when a definition is validated (create, revise, patch, validate tool). |
+| Accountant and maintenance roles are allowed by default but were refused on every AI reports path. | Those paths are open for both roles. GenUI's allowed roles and each dataset's role check still decide what they can use or see. |
+| The runtime tag was emitted twice in the admin layout. | Removed the duplicate. |
+
+**For the owner** (outside this branch's scope):
+- `trustProxies(at: '*')` lets a client set its own IP with `X-Forwarded-For`, which weakens every per-IP limit, including the MCP failure limit. Trust only the reverse proxy's address.
+- Add an nginx `limit_req` on `/mcp/` as an outer guard.
+- The daily clean-up needs the Laravel scheduler running (`* * * * * php artisan schedule:run`) on each server.
+- A real queue worker (`genui.jobs.driver = queue`) moves exports out of PHP-FPM entirely.
+- Production uses the database cache store, so rate-limit counters and wait slots are rows in the cache table (a few per IP or slot, not growing).
 

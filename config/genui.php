@@ -35,6 +35,10 @@ return [
         'max_narration_seconds' => 3600,
         'max_export_bytes' => 268435456,        // 256 MB package cap
         'concurrent_jobs_per_user' => 3,
+        // Chromium exports (PDF, PPTX, package) running at once on the whole server. Each one
+        // holds a PHP worker for its full run when there is no queue worker (pm.max_children is 5).
+        'concurrent_render_jobs' => 2,
+        'max_documents_per_user' => 1000,
         'mcp_requests_per_minute' => 120,
     ],
 
@@ -45,6 +49,9 @@ return [
         'heartbeat_ttl_seconds' => 45,          // offline after this without a poll
         'session_ttl_hours' => 12,
         'ack_wait_seconds' => 6,
+        // Assistant calls waiting for a browser to confirm, server-wide. Beyond this they
+        // return at once ("sent") instead of holding another PHP worker.
+        'max_concurrent_waits' => 2,
         'retain_undelivered_minutes' => 10,
     ],
 
@@ -61,6 +68,7 @@ return [
         'disk' => 'local',
         'root' => 'genui',
         'export_retention_days' => 30,
+        'activity_retention_days' => 180,
     ],
 
     'node' => [

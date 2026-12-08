@@ -20,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Weekly rather than daily: a lease ending in three weeks is not news
         // every morning, and a digest nobody reads is the same as no watch.
         $schedule->command('leases:report-expiring')->weeklyOn(1, '08:15');
+        // AI reports retention: expired downloads, their snapshots, stale screens, old activity.
+        $schedule->command('genui:prune')->dailyAt('03:30');
     })
     ->withMiddleware(function (Middleware $middleware): void {
         // The app sits behind a reverse proxy (rs.p7h.me terminates HTTPS,

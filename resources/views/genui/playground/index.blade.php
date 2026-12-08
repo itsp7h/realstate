@@ -110,11 +110,11 @@
 </div>
 
 {{-- 3. Component catalog --}}
-<div class="table-card gxp-catalog" id="catalog">
-    <div class="gxp-catalog-head">
-        <h2>Components</h2>
-        <p class="gxp-muted">{{ $total }} components an assistant can use. Choose one to see what it accepts.</p>
-    </div>
+<div class="gxp-catalog-head" id="catalog">
+    <h2>Components</h2>
+    <p class="gxp-muted">{{ $total }} components an assistant can use. Choose one to see what it accepts.</p>
+</div>
+<div class="table-card gxp-catalog">
     <form method="GET" action="{{ route('genui.playground.index') }}#catalog" novalidate data-gxp-filters>
         <div class="filter-bar">
             <div class="filter-group" style="flex:1;">

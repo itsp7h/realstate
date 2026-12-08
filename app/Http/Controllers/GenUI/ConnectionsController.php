@@ -23,8 +23,15 @@ class ConnectionsController extends Controller
 
     public function index(Request $request): View
     {
+        $user = $request->user();
+
         return view('genui.connections.index', [
-            'tokens' => AccessToken::where('user_id', $request->user()->id)->latest()->get(),
+            'tokens' => AccessToken::where('user_id', $user->id)->latest()->get(),
+            // Admins can cut off anyone's assistant (e.g. a leaked key, someone leaving).
+            'others' => $user->isAdmin()
+                ? AccessToken::with('user:id,name,email')->where('user_id', '!=', $user->id)->whereNull('revoked_at')
+                    ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->latest()->get()
+                : collect(),
             'endpoint' => url('/mcp/genui'),
             'newToken' => $request->session()->get('genui_new_token'),
             'lifetimes' => StoreAccessTokenRequest::LIFETIMES,
@@ -42,15 +49,20 @@ class ConnectionsController extends Controller
             ->with('genui_new_token', ['id' => $token->id, 'name' => $token->name, 'plain' => $plain]);
     }
 
-    public function destroy(Request $request, AccessToken $token): RedirectResponse
+    /** The owner, or an admin, cuts off a key. Anyone else gets 404 (no existence leak). */
+    public function revoke(Request $request, AccessToken $token): RedirectResponse
     {
-        abort_unless($token->user_id === $request->user()->id, 404);
+        $user = $request->user();
+        $own = $token->user_id === $user->id;
+        abort_unless($own || $user->isAdmin(), 404);
         if ($token->revoked_at === null) {
             $token->update(['revoked_at' => now()]);
-            $this->audit->log('token.revoke', $request->user()->id, ['token' => $token->prefix], 'web');
+            $this->audit->log('token.revoke', $user->id, ['token' => $token->prefix, 'owner_id' => $token->user_id, 'by_admin' => ! $own], 'web');
         }
 
-        return redirect()->route('genui.connections.index')->with('success', "Disconnected \"{$token->name}\". It can no longer act for you.");
+        return redirect()->route('genui.connections.index')->with('success', $own
+            ? "Disconnected \"{$token->name}\". It can no longer act for you."
+            : "Disconnected \"{$token->name}\" for {$token->user?->name}. It stopped working immediately.");
     }
 
     public function displays(Request $request): View

@@ -2,11 +2,13 @@
 
 namespace App\GenUI\Documents;
 
+use App\GenUI\Components\ComponentRegistry;
 use App\GenUI\Data\BindingResolver;
 use App\GenUI\Definition\DefinitionValidator;
 use App\GenUI\Definition\ValidationResult;
 use App\GenUI\Presentation\DeckValidator;
 use App\GenUI\Schema\Errors;
+use App\GenUI\Settings;
 use App\GenUI\Support\Audit;
 use App\GenUI\Support\Branding;
 use App\GenUI\Support\LiveEpochs;
@@ -35,9 +37,27 @@ class DocumentService
 
     public function validate(string $kind, mixed $definition, ?User $user): ValidationResult
     {
-        return $kind === 'deck'
+        $result = $kind === 'deck'
             ? $this->decks->validateDeck($definition, $user)
             : $this->reports->validateReport($definition, $user);
+
+        // Admin switches (AI reports settings) apply to every write, not only to discovery.
+        $settings = app(Settings::class);
+        if ($kind === 'deck' && ! $settings->get('presentations_enabled', true)) {
+            $result->errors->add('', 'presentations_disabled', 'Presentations are switched off in AI reports settings. Make a report instead, or ask an admin to switch presentations on.');
+        }
+        $disabled = (array) $settings->get('disabled_component_categories', []);
+        if ($disabled && is_array($definition)) {
+            $registry = app(ComponentRegistry::class);
+            foreach (array_unique(ComponentRegistry::typesIn($definition)) as $type) {
+                $category = $registry->get($type)?->category;
+                if ($category !== null && in_array($category, $disabled, true)) {
+                    $result->errors->add('', 'component_disabled', "\"{$type}\" ({$category}) components are switched off in AI reports settings. Use another component.");
+                }
+            }
+        }
+
+        return $result;
     }
 
     public static function kindOf(mixed $definition): string
@@ -48,6 +68,12 @@ class DocumentService
     /** @return array{0: Document, 1: ValidationResult} */
     public function create(User $user, array $definition, string $origin = 'mcp', ?string $client = null, ?string $summary = null): array
     {
+        $max = (int) config('genui.limits.max_documents_per_user', 1000);
+        if ($max > 0 && Document::where('user_id', $user->id)->count() >= $max) {
+            $quota = new Errors;
+            $quota->add('', 'quota', "You have {$max} reports and presentations, the most one person can keep. Delete old ones in AI reports (or ask an admin to), then try again.");
+            throw new DefinitionException($quota);
+        }
         $kind = self::kindOf($definition);
         $result = $this->validate($kind, $definition, $user);
         if (! $result->valid()) {

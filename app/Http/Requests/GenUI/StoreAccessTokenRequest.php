@@ -6,7 +6,8 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StoreAccessTokenRequest extends FormRequest
 {
-    public const LIFETIMES = [30, 90, 365, 0];   // days; 0 = does not expire
+    /** Days. Every key expires: a forgotten key must stop working on its own. */
+    public const LIFETIMES = [30, 90, 365];
 
     public function authorize(): bool
     {
@@ -26,7 +27,7 @@ class StoreAccessTokenRequest extends FormRequest
         return [
             'name.required' => 'Name the assistant this connection is for, for example "Claude on my laptop".',
             'name.max' => 'Keep the name to 60 characters or fewer.',
-            'expires_in_days.in' => 'Choose 30 days, 90 days, a year, or no expiry.',
+            'expires_in_days.in' => 'Choose 30 days, 90 days or a year.',
         ];
     }
 }

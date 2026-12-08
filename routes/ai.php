@@ -10,4 +10,5 @@ Mcp::web('/mcp/company-status', CompanyStatusServer::class)
 // TAKEONE GenUI: per-user tokens, so every tool runs as the person who
 // connected the AI client (see docs/genui/MCP_TOOLS.md).
 Mcp::web('/mcp/genui', \App\Mcp\Servers\GenUIServer::class)
-    ->middleware([\App\Http\Middleware\AuthenticateGenUIToken::class, 'throttle:genui-mcp']);
+    // Per-address cap first (before any token lookup), then the per-user cap.
+    ->middleware(['throttle:genui-mcp-ip', \App\Http\Middleware\AuthenticateGenUIToken::class, 'throttle:genui-mcp']);

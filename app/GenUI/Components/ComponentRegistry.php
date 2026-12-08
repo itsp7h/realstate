@@ -84,4 +84,26 @@ class ComponentRegistry
 
         return $out;
     }
+
+    /** Every component type used in a definition (report tree or slide elements), containers excluded. @return list<string> */
+    public static function typesIn(array $definition): array
+    {
+        $types = [];
+        $walk = function ($node) use (&$walk, &$types) {
+            if (! is_array($node)) {
+                return;
+            }
+            if (isset($node['type']) && is_string($node['type'])) {
+                $types[] = $node['type'];
+            }
+            foreach (['children', 'components', 'tabs', 'elements', 'slides', 'layout'] as $k) {
+                if (isset($node[$k]) && is_array($node[$k])) {
+                    array_is_list($node[$k]) ? array_map($walk, $node[$k]) : $walk($node[$k]);
+                }
+            }
+        };
+        $walk($definition);
+
+        return array_values(array_diff($types, ['grid', 'stack', 'section', 'tabs']));
+    }
 }

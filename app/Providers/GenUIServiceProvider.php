@@ -36,6 +36,8 @@ class GenUIServiceProvider extends ServiceProvider
         RateLimiter::for('genui-web', fn (Request $r) => Limit::perMinute(240)->by($r->user()?->id ?: $r->ip()));
         // One tab polls ~40×/min; allow several tabs per user.
         RateLimiter::for('genui-poll', fn (Request $r) => Limit::perMinute(400)->by($r->user()?->id ?: $r->ip()));
+        // Before authentication: generous enough for several assistants behind one address.
+        RateLimiter::for('genui-mcp-ip', fn (Request $r) => Limit::perMinute(600)->by('mcp-ip:'.$r->ip()));
         RateLimiter::for('genui-mcp', fn (Request $r) => Limit::perMinute((int) config('genui.limits.mcp_requests_per_minute', 120))
             ->by('mcp:'.($r->user()?->id ?: $r->ip())));
 

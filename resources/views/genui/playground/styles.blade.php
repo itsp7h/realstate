@@ -97,7 +97,7 @@
 .gxp-empty p { margin: 0; max-width: 40ch; }
 
 /* Catalog. */
-.gxp-catalog-head { padding: var(--sp-5) var(--sp-5) 0; }
+.gxp-catalog-head { margin: 0 0 var(--sp-3); }
 .gxp-catalog-head h2 { margin: 0 0 var(--sp-1); font-size: var(--fs-lg); font-weight: 600; color: var(--text-primary); }
 .gxp-catalog-head p { margin: 0; }
 .gxp-catalog-body.has-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
@@ -129,7 +129,7 @@
     .gxp-catalog-body.has-detail { grid-template-columns: minmax(0, 1fr); }
     .gxp-spec { border-inline-start: 0; border-top: 1px solid var(--row-border); }
 }
-@media (max-width: 720px) {
+@media (max-width: 768px) {
     .gxp-samples { grid-template-columns: minmax(0, 1fr); padding: var(--sp-5); }
     .gxp-toolbar { padding: var(--sp-3); }
     .gxp-tool { margin-inline-start: 0; }

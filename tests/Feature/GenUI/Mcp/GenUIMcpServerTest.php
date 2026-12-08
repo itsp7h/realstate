@@ -5,6 +5,7 @@ namespace Tests\Feature\GenUI\Mcp;
 use App\GenUI\Display\DisplayService;
 use App\GenUI\Documents\DocumentService;
 use App\GenUI\Settings;
+use App\Http\Middleware\AuthenticateGenUIToken;
 use App\Models\GenUI\AccessToken;
 use App\Models\GenUI\Activity;
 use App\Models\GenUI\Display;
@@ -66,6 +67,20 @@ class GenUIMcpServerTest extends TestCase
         $model->update(['revoked_at' => now()]);
         $this->rpc('tools/list', [], $plain)->assertStatus(401);
         $this->assertTrue(Activity::where('action', 'mcp.auth_failed')->exists());
+    }
+
+    public function test_a_flood_of_bad_keys_is_refused_without_growing_the_audit_log(): void
+    {
+        $max = AuthenticateGenUIToken::MAX_FAILURES;
+        for ($i = 0; $i < $max; $i++) {
+            $this->rpc('tools/list', [], "guess-{$i}")->assertStatus(401);
+        }
+        $this->rpc('tools/list', [], 'one-more')->assertStatus(429)->assertHeader('Retry-After');
+        $this->assertSame(1, Activity::where('action', 'mcp.auth_failed')->count(), 'one audit row per address per window');
+
+        // A different address is unaffected, and so is a valid key from that address.
+        $this->withServerVariables(['REMOTE_ADDR' => '10.9.8.7'])->rpc('tools/list', [], 'nope')->assertStatus(401);
+        $this->withServerVariables(['REMOTE_ADDR' => '10.9.8.7'])->rpc('tools/list')->assertOk();
     }
 
     public function test_role_without_genui_access_is_refused(): void

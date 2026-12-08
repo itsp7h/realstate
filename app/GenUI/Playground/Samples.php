@@ -2,6 +2,7 @@
 
 namespace App\GenUI\Playground;
 
+use App\GenUI\Components\ComponentRegistry;
 use App\GenUI\Documents\DocumentService;
 
 /**
@@ -33,7 +34,7 @@ class Samples
                 'title' => (string) ($def['meta']['title'] ?? $def['title'] ?? $key),
                 'description' => $def['meta']['description'] ?? null,
                 'language' => (string) ($def['meta']['language'] ?? 'en'),
-                'components' => array_values(array_unique(self::types($def))),
+                'components' => array_values(array_unique(ComponentRegistry::typesIn($def))),
                 'datasets' => array_values(array_unique(array_filter(array_map(fn ($b) => $b['dataset'] ?? null, $def['data'] ?? [])))),
             ];
         }
@@ -64,27 +65,5 @@ class Samples
         }
 
         return $map;
-    }
-
-    /** Every component type in a definition (report tree or slide elements). */
-    public static function types(array $def): array
-    {
-        $types = [];
-        $walk = function ($node) use (&$walk, &$types) {
-            if (! is_array($node)) {
-                return;
-            }
-            if (isset($node['type']) && is_string($node['type'])) {
-                $types[] = $node['type'];
-            }
-            foreach (['children', 'components', 'tabs', 'elements', 'slides', 'layout'] as $k) {
-                if (isset($node[$k]) && is_array($node[$k])) {
-                    array_is_list($node[$k]) ? array_map($walk, $node[$k]) : $walk($node[$k]);
-                }
-            }
-        };
-        $walk($def);
-
-        return array_values(array_diff($types, ['grid', 'stack', 'section', 'tabs']));
     }
 }

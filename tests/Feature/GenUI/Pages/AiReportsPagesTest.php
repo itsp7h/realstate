@@ -145,23 +145,62 @@ class AiReportsPagesTest extends TestCase
             ->assertSessionHasErrors(['name']);
         $this->assertSame(0, AccessToken::count());
 
-        $this->post('/ai-reports/connections', ['name' => 'Forever', 'expires_in_days' => 0])->assertSessionHasNoErrors();
-        $this->assertNull(AccessToken::firstOrFail()->expires_at);
+        $this->post('/ai-reports/connections', ['name' => 'Forever', 'expires_in_days' => 0])
+            ->assertSessionHasErrors(['expires_in_days' => 'Choose 30 days, 90 days or a year.']);
+        $this->assertSame(0, AccessToken::count(), 'every key expires');
     }
 
-    public function test_disconnect_revokes_only_my_own_keys(): void
+    public function test_a_non_admin_can_disconnect_their_own_key_but_no_one_elses(): void
     {
-        [$mine, $plain] = AccessToken::issue($this->user, 'Mine');
-        [$theirs] = AccessToken::issue(User::factory()->create(['role' => 'admin']), 'Theirs');
+        // Regression: the app blocks DELETE for non-admins, so revoking used to 403 and a leaked key kept working.
+        $staff = User::factory()->create(['role' => 'user']);
+        [$mine, $plain] = AccessToken::issue($staff, 'Mine');
+        [$theirs] = AccessToken::issue(User::factory()->create(['role' => 'user']), 'Theirs');
+        $this->actingAs($staff);
 
-        $this->delete("/ai-reports/connections/{$theirs->id}")->assertNotFound();
+        $this->get('/ai-reports/connections')->assertOk()
+            ->assertSee('action="'.route('genui.connections.revoke', $mine).'"', false)
+            ->assertDontSee("Everyone's active connections", false);
+
+        $this->post("/ai-reports/connections/{$theirs->id}/revoke")->assertNotFound();
         $this->assertNull($theirs->fresh()->revoked_at);
 
-        $this->delete("/ai-reports/connections/{$mine->id}")->assertRedirect();
+        $this->post("/ai-reports/connections/{$mine->id}/revoke")->assertRedirect(route('genui.connections.index'));
         $this->assertNotNull($mine->fresh()->revoked_at);
         $this->assertNull(AccessToken::findActive($plain));
         $this->withHeaders(['Authorization' => "Bearer {$plain}", 'Accept' => 'application/json'])
             ->postJson('/mcp/genui', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])->assertStatus(401);
+    }
+
+    public function test_an_admin_can_disconnect_anyones_key(): void
+    {
+        $owner = User::factory()->create(['role' => 'user', 'name' => 'Leaky Laptop Owner']);
+        [$theirs, $plain] = AccessToken::issue($owner, 'Old laptop');
+
+        $this->get('/ai-reports/connections')->assertOk()
+            ->assertSee("Everyone's active connections", false)->assertSee('Leaky Laptop Owner')
+            ->assertSee('action="'.route('genui.connections.revoke', $theirs).'"', false);
+
+        $this->post("/ai-reports/connections/{$theirs->id}/revoke")->assertRedirect()
+            ->assertSessionHas('success', 'Disconnected "Old laptop" for Leaky Laptop Owner. It stopped working immediately.');
+        $this->assertNull(AccessToken::findActive($plain));
+        $this->assertDatabaseHas('genui_activity', ['action' => 'token.revoke', 'user_id' => $this->user->id]);
+    }
+
+    public function test_keys_always_expire(): void
+    {
+        [$t] = AccessToken::issue($this->user, 'x', 0);
+        $this->assertNotNull($t->expires_at);
+        $this->assertTrue($t->expires_at->isFuture());
+    }
+
+    public function test_delete_is_only_offered_to_roles_that_may_delete(): void
+    {
+        [$doc] = app(DocumentService::class)->create($staff = User::factory()->create(['role' => 'user']), $this->sampleReport(), 'mcp');
+        $this->actingAs($staff);
+
+        $this->get(route('genui.library.show', $doc))->assertOk()->assertDontSee('value="DELETE"', false);
+        $this->get('/ai-reports')->assertOk()->assertSee('Save a copy')->assertDontSee('value="DELETE"', false);
     }
 
     public function test_screens_show_titles_of_my_documents_only(): void

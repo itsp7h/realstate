@@ -30,7 +30,10 @@ class ExportController extends Controller
             $export = $this->exports->start($document, $request->user(), $data['format'],
                 array_intersect_key($data, array_flip(['orientation', 'color_mode', 'cover', 'language', 'include_data'])), $data['version'] ?? null);
         } catch (ExportException $e) {
-            return response()->json(['message' => $e->getMessage(), 'code' => $e->codeName, 'errors' => ['format' => [$e->getMessage()]]], 422);
+            // Busy is temporary (try again); everything else is about the request itself.
+            $status = in_array($e->codeName, ['too_many_jobs', 'server_busy'], true) ? 429 : 422;
+
+            return response()->json(['message' => $e->getMessage(), 'code' => $e->codeName, 'errors' => ['format' => [$e->getMessage()]]], $status, $status === 429 ? ['Retry-After' => '60'] : []);
         }
 
         return response()->json(['export' => $export->summary()], 202);
@@ -52,7 +55,9 @@ class ExportController extends Controller
 
     public function download(Request $request, Export $export): BinaryFileResponse
     {
-        abort_unless($export->user_id === $request->user()->id && $export->isDone(), 404);
+        abort_unless($export->user_id === $request->user()->id && ($export->isDone() || $export->status === 'expired'), 404);
+        // Past its retention date the file is gone even if the daily clean-up has not run yet.
+        abort_if($export->status === 'expired' || $export->expires_at?->isPast(), 410, 'This download has expired. Export it again.');
         $path = $this->exports->absolutePath($export);
         abort_if($path === null, 410, 'This export has expired.');
         $this->audit->log('export.download', $request->user()->id, ['format' => $export->format], documentId: $export->document_id);

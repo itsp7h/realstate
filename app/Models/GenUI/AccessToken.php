@@ -39,7 +39,8 @@ class AccessToken extends Model
             'name' => $name,
             'token_hash' => hash('sha256', $plain),
             'prefix' => substr($plain, 0, 12),
-            'expires_at' => $ttlDays > 0 ? now()->addDays($ttlDays) : null,
+            // Every key expires; 0 or less falls back to the configured lifetime.
+            'expires_at' => now()->addDays($ttlDays > 0 ? $ttlDays : max(1, (int) config('genui.mcp.token_ttl_days', 90))),
         ]);
 
         return [$token, $plain];

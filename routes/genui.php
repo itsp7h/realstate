@@ -55,7 +55,8 @@ Route::middleware(['auth', 'genui'])->prefix('ai-reports')->name('genui.')->wher
     Route::get('/', [LibraryController::class, 'index'])->name('library.index');
     Route::get('/connections', [ConnectionsController::class, 'index'])->name('connections.index');
     Route::post('/connections', [ConnectionsController::class, 'store'])->name('connections.store');
-    Route::delete('/connections/{token}', [ConnectionsController::class, 'destroy'])->whereNumber('token')->name('connections.destroy');
+    // POST, not DELETE: every role must be able to cut off its own key (the app blocks DELETE for non-admins).
+    Route::post('/connections/{token}/revoke', [ConnectionsController::class, 'revoke'])->whereNumber('token')->name('connections.revoke');
     Route::get('/displays', [ConnectionsController::class, 'displays'])->name('connections.displays');
     Route::get('/{document}', [LibraryController::class, 'show'])->name('library.show');
     Route::post('/{document}/duplicate', [LibraryController::class, 'duplicate'])->name('library.duplicate');

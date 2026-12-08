@@ -127,10 +127,12 @@
         <form method="POST" action="{{ route('genui.library.favorite', $document) }}">@csrf
             <button type="submit" class="btn btn-outline"><i class="fa-{{ $document->is_favorite ? 'solid' : 'regular' }} fa-star"></i> {{ $document->is_favorite ? 'Remove from favourites' : 'Add to favourites' }}</button>
         </form>
+        @if(auth()->user()->canDelete())
         <form method="POST" action="{{ route('genui.library.destroy', $document) }}" onsubmit="return confirm('Delete this {{ $isDeck ? 'presentation' : 'report' }}, its versions and downloads? This cannot be undone.')" style="margin-inline-start:auto;">
             @csrf @method('DELETE')
             <button type="submit" class="btn btn-danger"><i class="fa-solid fa-trash-can"></i> Delete</button>
         </form>
+        @endif
     </div>
 </div>
 

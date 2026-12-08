@@ -109,9 +109,11 @@
                             ['label' => $doc->kind === 'deck' ? 'Open presentation' : 'Open report', 'icon' => 'fa-up-right-from-square', 'url' => route('genui.library.show', $doc).'?open=1'],
                             ['label' => $doc->is_favorite ? 'Remove from favourites' : 'Add to favourites', 'icon' => 'fa-star', 'action' => route('genui.library.favorite', $doc), 'method' => 'POST'],
                             ['label' => 'Save a copy', 'icon' => 'fa-copy', 'action' => route('genui.library.duplicate', $doc), 'method' => 'POST'],
-                            ['sep' => true],
-                            ['label' => 'Delete', 'icon' => 'fa-trash-can', 'tone' => 'danger', 'action' => route('genui.library.destroy', $doc), 'method' => 'DELETE',
-                             'confirm' => 'Delete "'.($doc->title ?: 'Untitled').'" and its versions and downloads? This cannot be undone.'],
+                            ...(auth()->user()->canDelete() ? [
+                                ['sep' => true],
+                                ['label' => 'Delete', 'icon' => 'fa-trash-can', 'tone' => 'danger', 'action' => route('genui.library.destroy', $doc), 'method' => 'DELETE',
+                                 'confirm' => 'Delete "'.($doc->title ?: 'Untitled').'" and its versions and downloads? This cannot be undone.'],
+                            ] : []),
                         ]])
                     </td>
                 </tr>

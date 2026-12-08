@@ -9,6 +9,8 @@ use App\Models\GenUI\Display;
 use App\Models\GenUI\DisplayEvent;
 use App\Models\GenUI\Document;
 use App\Models\User;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -235,16 +237,39 @@ class DisplayService
         // Callers may ask for a shorter wait for quick commands, never a longer one than configured.
         $configured = (float) config('genui.display.ack_wait_seconds', 6);
         $seconds = $seconds === null ? $configured : min($seconds, $configured);
-        $deadline = microtime(true) + $seconds;
-        while (microtime(true) < $deadline) {
-            $event->refresh();
-            if (in_array($event->status, ['rendered', 'failed', 'expired'], true)) {
-                return $event;
+
+        // Waiting holds a PHP worker, so only a few calls may wait at once, server-wide.
+        // Slots are expiring locks: a worker that dies frees its slot on its own.
+        $slot = $this->waitSlot((int) ceil($seconds) + 2);
+        if ($slot === null) {
+            return $event->refresh();
+        }
+        try {
+            $deadline = microtime(true) + $seconds;
+            while (microtime(true) < $deadline) {
+                $event->refresh();
+                if (in_array($event->status, ['rendered', 'failed', 'expired'], true)) {
+                    return $event;
+                }
+                usleep(250_000);
             }
-            usleep(250_000);
+
+            return $event->refresh();
+        } finally {
+            $slot->release();
+        }
+    }
+
+    private function waitSlot(int $ttl): ?Lock
+    {
+        for ($i = 0; $i < max(0, (int) config('genui.display.max_concurrent_waits', 2)); $i++) {
+            $lock = Cache::lock("genui:wait-slot:{$i}", $ttl);
+            if ($lock->get()) {
+                return $lock;
+            }
         }
 
-        return $event->refresh();
+        return null;
     }
 
     /** Displays currently showing a document (per their reported context). @return list<Display> */

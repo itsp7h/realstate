@@ -13,7 +13,7 @@
 @include('genui.partials.tabs', ['active' => 'connections'])
 
 @php
-    $lifeLabels = [30 => '30 days', 90 => '90 days', 365 => 'One year', 0 => 'Does not expire'];
+    $lifeLabels = [30 => '30 days', 90 => '90 days', 365 => 'One year'];
 @endphp
 
 <div class="section-stack">
@@ -112,8 +112,8 @@
                         </td>
                         <td data-label="Actions" style="text-align:right;">
                             @if($active)
-                            <form method="POST" action="{{ route('genui.connections.destroy', $t) }}" onsubmit="return confirm('Disconnect “{{ addslashes($t->name) }}”? The assistant using it stops working immediately.')">
-                                @csrf @method('DELETE')
+                            <form method="POST" action="{{ route('genui.connections.revoke', $t) }}" onsubmit="return confirm('Disconnect “{{ addslashes($t->name) }}”? The assistant using it stops working immediately.')">
+                                @csrf
                                 <button type="submit" class="btn btn-outline btn-sm"><i class="fa-solid fa-link-slash"></i> Disconnect</button>
                             </form>
                             @endif
@@ -125,6 +125,44 @@
         </div>
         @endif
     </div>
+
+    @if(auth()->user()->isAdmin())
+    <div class="table-card">
+        <div class="card-header">
+            <div class="card-header-icon"><i class="fa-solid fa-users"></i></div>
+            <div class="card-header-text">
+                <div class="card-title">Everyone's active connections</div>
+                <div class="card-subtitle">As an admin you can disconnect any assistant, for example when a key leaks or someone leaves</div>
+            </div>
+        </div>
+        @if($others->isEmpty())
+        <div class="empty-state"><i class="fa-solid fa-users"></i>No one else has an assistant connected.</div>
+        @else
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Person</th><th>Name</th><th>Key starts</th><th>Last used</th><th>Expires</th><th style="text-align:right;">Actions</th></tr></thead>
+                <tbody>
+                    @foreach($others as $t)
+                    <tr>
+                        <td data-label="Person"><div class="gxa-title-cell"><strong>{{ $t->user?->name ?? 'Removed user' }}</strong><span>{{ $t->user?->email }}</span></div></td>
+                        <td data-label="Name">{{ $t->name }}</td>
+                        <td data-label="Key starts"><code style="font-size:12px;color:var(--text-secondary);">{{ $t->prefix }}…</code></td>
+                        <td data-label="Last used" style="font-size:12.5px;color:var(--text-muted);white-space:nowrap;">{{ $t->last_used_at?->diffForHumans() ?? 'Never' }}</td>
+                        <td data-label="Expires" style="font-size:12.5px;color:var(--text-muted);white-space:nowrap;">{{ $t->expires_at?->format('d M Y') ?? 'Never' }}</td>
+                        <td data-label="Actions" style="text-align:right;">
+                            <form method="POST" action="{{ route('genui.connections.revoke', $t) }}" onsubmit="return confirm('Disconnect “{{ addslashes($t->name) }}” for {{ addslashes($t->user?->name ?? 'this user') }}? Their assistant stops working immediately.')">
+                                @csrf
+                                <button type="submit" class="btn btn-outline btn-sm"><i class="fa-solid fa-link-slash"></i> Disconnect</button>
+                            </form>
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        @endif
+    </div>
+    @endif
 </div>
 
 @push('scripts')

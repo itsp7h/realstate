@@ -23,6 +23,9 @@ class ExportService
 {
     public const FORMATS = ['pdf', 'pptx', 'data_csv', 'speaker_notes_pdf', 'package_zip', ...DeckTextExporter::FORMATS];
 
+    /** Formats rendered in headless Chromium (minutes of CPU each). */
+    public const RENDERED = ['pdf', 'pptx', 'speaker_notes_pdf', 'package_zip'];
+
     public function __construct(
         private DocumentService $docs,
         private Capabilities $capabilities,
@@ -52,9 +55,14 @@ class ExportService
                 throw new ExportException('no_narration', "This deck has no narration script in \"{$language}\" yet. Add one per slide (genui_update set_narration) and export again.");
             }
         }
-        $running = Export::where('user_id', $user->id)->whereIn('status', ['queued', 'running'])->where('created_at', '>', now()->subMinutes(15))->count();
-        if ($running >= (int) config('genui.limits.concurrent_jobs_per_user', 3)) {
+        $active = Export::whereIn('status', ['queued', 'running'])->where('created_at', '>', now()->subMinutes(15));
+        if ((clone $active)->where('user_id', $user->id)->count() >= (int) config('genui.limits.concurrent_jobs_per_user', 3)) {
             throw new ExportException('too_many_jobs', 'You already have several exports running. Wait for one to finish.');
+        }
+        // Server-wide cap on browser-rendered exports, so a burst cannot take every PHP worker.
+        if (in_array($format, self::RENDERED, true)
+            && (clone $active)->whereIn('format', self::RENDERED)->count() >= (int) config('genui.limits.concurrent_render_jobs', 2)) {
+            throw new ExportException('server_busy', 'The server is already preparing other PDF or PowerPoint files. Try again in a minute.');
         }
 
         $version ??= $doc->current_version;
