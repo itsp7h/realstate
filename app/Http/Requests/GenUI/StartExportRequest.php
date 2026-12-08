@@ -22,6 +22,7 @@ class StartExportRequest extends FormRequest
             'color_mode' => ['nullable', 'string', 'in:full,ink_saver'],
             'cover' => ['nullable', 'boolean'],
             'language' => ['nullable', 'string', 'in:'.implode(',', Vocabulary::LOCALES)],
+            'include_data' => ['nullable', 'boolean'],
         ];
     }
 

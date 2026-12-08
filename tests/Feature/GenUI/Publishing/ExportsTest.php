@@ -75,7 +75,7 @@ class ExportsTest extends TestCase
         $this->assertSame(0, Export::count());
 
         $render = $this->getJson("/genui/documents/{$doc->id}/render")->assertOk();
-        $this->assertSame(['data_csv'], $render->json('export_formats'));
+        $this->assertSame(['data_csv', 'package_zip'], $render->json('export_formats'), 'only what works without the PDF engine');
     }
 
     public function test_validation_is_field_level(): void

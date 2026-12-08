@@ -227,6 +227,53 @@ class DeckExportsTest extends TestCase
         $this->assertStringEndsWith('narration-ar.md', $out['export']['filename']);
     }
 
+    public function test_package_contains_only_what_was_produced_and_no_raw_data(): void
+    {
+        [$export, $path] = $this->export($this->deck(), 'package_zip');
+        $zip = new ZipArchive;
+        $zip->open($path);
+        $names = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $names[] = $zip->getNameIndex($i);
+        }
+        $root = 'Five-Year_Business_Performance/';
+
+        foreach (['README.txt', 'speaker-notes/Speaker_Notes.docx', 'speaker-notes/Speaker_Notes.md', 'scripts/Narration_English.md', 'scripts/Narration_Arabic.md',
+            'subtitles/English.srt', 'subtitles/English.vtt', 'subtitles/Arabic.vtt', 'metadata/presentation-definition.json',
+            'metadata/synchronization-manifest-en.json', 'metadata/source-references.json', 'metadata/report-information.json'] as $f) {
+            $this->assertContains($root.$f, $names);
+        }
+        $this->assertEmpty(preg_grep('#/(presentation|data)/#', $names), 'no PDF engine and no raw data by default');
+        foreach ($names as $n) {
+            $this->assertGreaterThan(0, $zip->statName($n)['size'], "{$n} is not an empty placeholder");
+        }
+
+        $info = json_decode($zip->getFromName($root.'metadata/report-information.json'), true);
+        $this->assertArrayHasKey('pdf', $info['not_included']);
+        $this->assertSame('estimated', $info['narration_timing']);
+        $this->assertFalse($info['raw_data_included']);
+        $sources = $zip->getFromName($root.'metadata/source-references.json');
+        $this->assertStringContainsString('test.monthly', $sources);
+        $this->assertStringNotContainsString('1000.100', $sources, 'references only, never rows');
+        $readme = $zip->getFromName($root.'README.txt');
+        $this->assertStringContainsString('Narration languages: English, Arabic', $readme);
+        $this->assertStringContainsString('No audio is included', $readme);
+        $this->assertContains($root.'speaker-notes/Speaker_Notes.docx', $export->metrics['files'] ? array_map(fn ($f) => $root.$f, $export->metrics['files']) : []);
+    }
+
+    public function test_package_includes_data_only_when_asked(): void
+    {
+        [$report] = app(DocumentService::class)->create($this->user, $this->sampleReport(), 'mcp');
+        [, $path] = $this->export($report, 'package_zip', ['include_data' => true]);
+        $zip = new ZipArchive;
+        $zip->open($path);
+        $names = array_map(fn ($i) => $zip->getNameIndex($i), range(0, $zip->numFiles - 1));
+
+        $this->assertNotEmpty(preg_grep('#/data/data-data\.zip$#', $names), implode(', ', $names));
+        $this->assertNotEmpty(preg_grep('#/metadata/report-definition\.json$#', $names));
+        $this->assertEmpty(preg_grep('#speaker-notes|subtitles#', $names), 'reports have no deck materials');
+    }
+
     public function test_sync_manifest_maps_slides_to_timing(): void
     {
         $m = app(DeckTextExporter::class)->syncManifest($this->deckDefinition(), 'en', 'doc-1');

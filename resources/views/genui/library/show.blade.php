@@ -6,7 +6,7 @@
     $formatNames = [
         'pdf' => $isDeck ? 'Slides (PDF)' : 'PDF document', 'data_csv' => 'Data (CSV)', 'speaker_notes_pdf' => 'Speaker notes (PDF)',
         'speaker_notes_txt' => 'Speaker notes (text)', 'speaker_notes_md' => 'Speaker notes (Markdown)', 'speaker_notes_docx' => 'Speaker notes (Word)',
-        'narration_script' => 'Narration script', 'subtitles_srt' => 'Subtitles (SRT)', 'subtitles_vtt' => 'Subtitles (WebVTT)', 'transcript' => 'Transcript',
+        'narration_script' => 'Narration script', 'subtitles_srt' => 'Subtitles (SRT)', 'subtitles_vtt' => 'Subtitles (WebVTT)', 'transcript' => 'Transcript', 'package_zip' => 'Complete package (ZIP)',
     ];
     $origins = ['mcp' => 'Assistant', 'web' => 'You, in the browser', 'api' => 'API'];
 @endphp

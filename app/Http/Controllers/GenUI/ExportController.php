@@ -28,7 +28,7 @@ class ExportController extends Controller
         }
         try {
             $export = $this->exports->start($document, $request->user(), $data['format'],
-                array_intersect_key($data, array_flip(['orientation', 'color_mode', 'cover', 'language'])), $data['version'] ?? null);
+                array_intersect_key($data, array_flip(['orientation', 'color_mode', 'cover', 'language', 'include_data'])), $data['version'] ?? null);
         } catch (ExportException $e) {
             return response()->json(['message' => $e->getMessage(), 'code' => $e->codeName, 'errors' => ['format' => [$e->getMessage()]]], 422);
         }

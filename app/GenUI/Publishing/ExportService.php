@@ -21,7 +21,7 @@ use Throwable;
  */
 class ExportService
 {
-    public const FORMATS = ['pdf', 'data_csv', 'speaker_notes_pdf', ...DeckTextExporter::FORMATS];
+    public const FORMATS = ['pdf', 'data_csv', 'speaker_notes_pdf', 'package_zip', ...DeckTextExporter::FORMATS];
 
     public function __construct(
         private DocumentService $docs,
@@ -29,6 +29,7 @@ class ExportService
         private PdfRenderer $pdf,
         private CsvExporter $csv,
         private DeckTextExporter $text,
+        private PackageBuilder $package,
         private Audit $audit,
     ) {}
 
@@ -108,7 +109,10 @@ class ExportService
             $payload['branding'] = $snapshot->branding;
 
             $metrics = [];
-            if (in_array($export->format, ['pdf', 'speaker_notes_pdf'], true)) {
+            if ($export->format === 'package_zip') {
+                $file = $this->package->build($doc, $payload, $dir, $base, $export->options ?? []);
+                $metrics = $file['metrics'];
+            } elseif (in_array($export->format, ['pdf', 'speaker_notes_pdf'], true)) {
                 $notes = $export->format === 'speaker_notes_pdf';
                 $name = $notes ? "{$base}-speaker-notes.pdf" : "{$base}.pdf";
                 $path = "{$dir}/{$name}";
