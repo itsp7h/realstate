@@ -1,0 +1,150 @@
+{
+  "schema_version": "1.0",
+  "title": "Income statement and collections",
+  "meta": {
+    "description": "For finance: the statement itself, month-by-month results and who owes what."
+  },
+  "presentation": {
+    "mode": "fullscreen",
+    "profile": "financial",
+    "animation": "subtle"
+  },
+  "data": {
+    "statement": {
+      "dataset": "finance.pnl_statement"
+    },
+    "monthly": {
+      "dataset": "finance.pnl_monthly",
+      "params": {
+        "year": 2026
+      }
+    },
+    "aging": {
+      "dataset": "finance.receivables_aging"
+    },
+    "owing": {
+      "dataset": "finance.outstanding_by_tenant",
+      "params": {
+        "limit": 10
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "h",
+      "type": "heading",
+      "props": {
+        "text": "Income statement, year to date",
+        "eyebrow": "Finance"
+      }
+    },
+    {
+      "id": "pl",
+      "type": "financial_statement",
+      "span": 6,
+      "data_ref": "statement",
+      "props": {
+        "line_field": "line",
+        "kind_field": "row_type",
+        "amounts": [
+          {
+            "key": "amount",
+            "label": "Amount"
+          }
+        ],
+        "format": "money"
+      }
+    },
+    {
+      "id": "wf",
+      "type": "waterfall_chart",
+      "span": 6,
+      "data_ref": "statement",
+      "title": "From income to profit",
+      "props": {
+        "category": "line",
+        "value": "amount",
+        "show_total": true,
+        "total_label": "Net"
+      }
+    },
+    {
+      "id": "monthly",
+      "type": "combination_chart",
+      "data_ref": "monthly",
+      "title": "Results by month",
+      "props": {
+        "x": "month_label",
+        "series": [
+          {
+            "key": "income",
+            "label": "Income",
+            "kind": "bar"
+          },
+          {
+            "key": "expenses",
+            "label": "Expenses",
+            "kind": "bar"
+          },
+          {
+            "key": "profit",
+            "label": "Profit",
+            "kind": "line"
+          }
+        ]
+      }
+    },
+    {
+      "id": "aging",
+      "type": "aging_analysis",
+      "span": 5,
+      "data_ref": "aging",
+      "props": {
+        "bucket_field": "bucket_label",
+        "value_field": "amount",
+        "count_field": "tenant_count",
+        "format": "money"
+      }
+    },
+    {
+      "id": "owing",
+      "type": "data_table",
+      "span": 7,
+      "data_ref": "owing",
+      "title": "Largest balances",
+      "props": {
+        "columns": [
+          {
+            "key": "tenant"
+          },
+          {
+            "key": "lt60"
+          },
+          {
+            "key": "b60_120"
+          },
+          {
+            "key": "gt120"
+          }
+        ],
+        "totals": [
+          "lt60",
+          "b60_120",
+          "gt120"
+        ],
+        "sortable": true
+      }
+    },
+    {
+      "id": "method",
+      "type": "methodology",
+      "props": {
+        "text": "Amounts are invoiced figures net of credit notes. Ageing counts days from the invoice date.",
+        "bindings": [
+          "statement",
+          "aging"
+        ]
+      }
+    }
+  ]
+}

@@ -35,7 +35,8 @@ export function pagedTable(ctx, frame, opts) {
                 oninput: (e) => { clearTimeout(t); t = setTimeout(() => { state.search = e.target.value.trim(); state.page = 1; load(); }, 300); } })));
     }
 
-    const canPage = p && binding && !p.payload?.snapshot;
+    // Server paging needs a saved document; playground previews hold every row already.
+    const canPage = p && p.id && binding && !p.payload?.snapshot;
     let first = true;
 
     async function load() {

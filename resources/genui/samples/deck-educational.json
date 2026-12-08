@@ -1,0 +1,289 @@
+{
+  "schema_version": "1.0",
+  "kind": "deck",
+  "meta": {
+    "title": "Reading an occupancy figure",
+    "description": "Educational: one idea per slide for new staff, from the same monthly figures, narrated in English and Arabic.",
+    "language": "en",
+    "audience": "New staff"
+  },
+  "design": {
+    "profile": "educational",
+    "branding": "organization",
+    "density": "airy"
+  },
+  "settings": {
+    "aspect_ratio": "16:9",
+    "transition": "fade",
+    "target_duration_minutes": 8
+  },
+  "data": {
+    "overview": {
+      "dataset": "portfolio.overview"
+    },
+    "monthly": {
+      "dataset": "finance.pnl_monthly",
+      "params": {
+        "year": 2026
+      }
+    }
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "title": "Section",
+      "role": "section",
+      "elements": [
+        {
+          "id": "x",
+          "type": "section_intro",
+          "frame": {
+            "x": 0.08,
+            "y": 0.2,
+            "w": 0.8,
+            "h": 0.6
+          },
+          "props": {
+            "number": "01",
+            "title": "What occupancy means",
+            "subtitle": "A unit counts as occupied when it has an active lease"
+          }
+        }
+      ],
+      "narration": {
+        "en": {
+          "script": "Let us start with a definition. A unit counts as occupied when it has an active lease, whether or not the tenant has moved in."
+        },
+        "ar": {
+          "script": "لنبدأ بتعريف. تعتبر الوحدة مشغولة عندما يكون لها عقد إيجار ساري، سواء انتقل المستأجر إليها أم لا."
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Three checks",
+      "role": "content",
+      "elements": [
+        {
+          "id": "h",
+          "type": "text_block",
+          "frame": {
+            "x": 0.058,
+            "y": 0.07,
+            "w": 0.88,
+            "h": 0.1
+          },
+          "props": {
+            "text": "Three checks before quoting the figure",
+            "size": "xl",
+            "weight": "bold",
+            "font": "display"
+          }
+        },
+        {
+          "id": "f",
+          "type": "icon_features",
+          "frame": {
+            "x": 0.058,
+            "y": 0.26,
+            "w": 0.884,
+            "h": 0.5
+          },
+          "props": {
+            "arrangement": "row",
+            "items": [
+              {
+                "icon": "calendar-check",
+                "title": "Lease dates",
+                "text": "Has the lease started, and not ended?"
+              },
+              {
+                "icon": "building",
+                "title": "Right building",
+                "text": "Count units of this building only."
+              },
+              {
+                "icon": "lock",
+                "title": "Not reserved",
+                "text": "Reserved units are not occupied yet."
+              }
+            ]
+          }
+        }
+      ],
+      "notes": "Ask the room which check they would forget.",
+      "narration": {
+        "en": {
+          "script": "Before you quote an occupancy figure, check three things: the lease dates, the building, and whether a unit is only reserved."
+        },
+        "ar": {
+          "script": "قبل ذكر نسبة الإشغال، تحقق من ثلاثة أمور: تواريخ العقد، والمبنى، وما إذا كانت الوحدة محجوزة فقط."
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Before and after",
+      "role": "content",
+      "elements": [
+        {
+          "id": "h",
+          "type": "text_block",
+          "frame": {
+            "x": 0.058,
+            "y": 0.07,
+            "w": 0.88,
+            "h": 0.1
+          },
+          "props": {
+            "text": "A common mistake",
+            "size": "xl",
+            "weight": "bold",
+            "font": "display"
+          }
+        },
+        {
+          "id": "ba",
+          "type": "before_after",
+          "frame": {
+            "x": 0.058,
+            "y": 0.22,
+            "w": 0.884,
+            "h": 0.62
+          },
+          "props": {
+            "before": {
+              "label": "Wrong",
+              "title": "Counting signed leases",
+              "points": [
+                "Includes leases starting next month",
+                "Overstates today's figure"
+              ]
+            },
+            "after": {
+              "label": "Right",
+              "title": "Counting active leases",
+              "points": [
+                "Lease has started and not ended",
+                "Matches the rent we invoice"
+              ]
+            }
+          }
+        }
+      ],
+      "narration": {
+        "en": {
+          "script": "The most common mistake is counting signed leases. A lease that starts next month does not make a unit occupied today."
+        }
+      }
+    },
+    {
+      "id": "s3b",
+      "title": "Why it matters",
+      "role": "content",
+      "source": "finance.pnl_monthly",
+      "elements": [
+        {
+          "id": "h",
+          "type": "text_block",
+          "frame": {
+            "x": 0.058,
+            "y": 0.07,
+            "w": 0.88,
+            "h": 0.1
+          },
+          "props": {
+            "text": "Occupied units are what we invoice",
+            "size": "xl",
+            "weight": "bold",
+            "font": "display"
+          }
+        },
+        {
+          "id": "c",
+          "type": "area_chart",
+          "data_ref": "monthly",
+          "frame": {
+            "x": 0.058,
+            "y": 0.22,
+            "w": 0.56,
+            "h": 0.62
+          },
+          "props": {
+            "x": "month_label",
+            "series": [
+              {
+                "key": "income",
+                "label": "Income"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t",
+          "type": "text_block",
+          "frame": {
+            "x": 0.66,
+            "y": 0.26,
+            "w": 0.28,
+            "h": 0.5
+          },
+          "props": {
+            "text": "Each month's income follows the number of active leases. When a lease ends and the unit stays empty, this line dips the next month.",
+            "size": "m"
+          }
+        }
+      ],
+      "narration": {
+        "en": {
+          "script": "Why does this matter? Income each month follows the number of active leases. An empty unit shows up here a month later."
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "title": "Today's figure",
+      "role": "closing",
+      "background": {
+        "style": "inverse"
+      },
+      "elements": [
+        {
+          "id": "n",
+          "type": "big_number",
+          "data_ref": "overview",
+          "frame": {
+            "x": 0.08,
+            "y": 0.2,
+            "w": 0.5,
+            "h": 0.5
+          },
+          "props": {
+            "value": "occupancy_pct",
+            "label": "occupancy today",
+            "format": "percent"
+          }
+        },
+        {
+          "id": "q",
+          "type": "statement",
+          "frame": {
+            "x": 0.6,
+            "y": 0.26,
+            "w": 0.34,
+            "h": 0.4
+          },
+          "props": {
+            "text": "Now you can explain this number.",
+            "size": "m"
+          }
+        }
+      ],
+      "narration": {
+        "en": {
+          "script": "This is today's figure. With the three checks, you can now explain exactly what it includes."
+        }
+      }
+    }
+  ]
+}

@@ -6,6 +6,7 @@ use App\Http\Controllers\GenUI\DisplayController;
 use App\Http\Controllers\GenUI\DocumentDataController;
 use App\Http\Controllers\GenUI\ExportController;
 use App\Http\Controllers\GenUI\LibraryController;
+use App\Http\Controllers\GenUI\PlaygroundController;
 use App\Http\Controllers\GenUI\SettingsController;
 use Illuminate\Support\Facades\Route;
 
@@ -60,6 +61,13 @@ Route::middleware(['auth', 'genui'])->prefix('ai-reports')->name('genui.')->wher
     Route::post('/{document}/duplicate', [LibraryController::class, 'duplicate'])->name('library.duplicate');
     Route::post('/{document}/favorite', [LibraryController::class, 'favorite'])->name('library.favorite');
     Route::delete('/{document}', [LibraryController::class, 'destroy'])->name('library.destroy');
+});
+
+// Development playground (admins; off in production unless GENUI_PLAYGROUND=true).
+Route::middleware(['auth', 'genui', 'role:admin', 'throttle:genui-web'])->prefix('ai-reports/playground')->name('genui.playground.')->group(function () {
+    Route::get('/', [PlaygroundController::class, 'index'])->name('index');
+    Route::post('/preview', [PlaygroundController::class, 'preview'])->name('preview');
+    Route::post('/', [PlaygroundController::class, 'store'])->name('store');
 });
 
 Route::middleware(['auth', 'role:admin'])->prefix('ai-reports/settings')->name('genui.settings.')->group(function () {

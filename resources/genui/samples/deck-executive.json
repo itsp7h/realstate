@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "kind": "deck",
+  "meta": { "title": "Where the portfolio stands", "description": "Executive: four slides, one message each, a decision at the end.", "language": "en", "audience": "Board" },
+  "design": { "profile": "boardroom", "branding": "organization", "density": "airy" },
+  "settings": { "aspect_ratio": "16:9", "transition": "fade", "target_duration_minutes": 5 },
+  "data": {
+    "overview": { "dataset": "portfolio.overview" },
+    "monthly": { "dataset": "finance.pnl_monthly", "params": { "year": 2026 } }
+  },
+  "slides": [
+    { "id": "open", "title": "Opening", "role": "opening", "background": { "style": "gradient" }, "elements": [
+      { "id": "t", "type": "presentation_title", "frame": { "x": 0.08, "y": 0.2, "w": 0.8, "h": 0.6 }, "props": { "eyebrow": "Board briefing", "title": "Where the portfolio stands", "subtitle": "Occupancy, income and one decision" } } ],
+      "notes": "Five minutes. The ask comes on the last slide.",
+      "narration": { "en": { "script": "Good morning. In five minutes: where occupancy stands, how income held up this year, and the one decision we need from you today." } } },
+    { "id": "occ", "title": "Occupancy", "role": "content", "background": { "style": "tint" }, "elements": [
+      { "id": "n", "type": "big_number", "data_ref": "overview", "frame": { "x": 0.08, "y": 0.18, "w": 0.4, "h": 0.5 }, "props": { "value": "occupancy_pct", "label": "of units are let", "format": "percent" } },
+      { "id": "s", "type": "statement", "frame": { "x": 0.52, "y": 0.22, "w": 0.4, "h": 0.46 }, "props": { "text": "Occupancy is steady; the vacancy sits in two buildings.", "emphasis": ["two buildings"], "size": "m" } } ],
+      "notes": "Pause on the number before explaining it.",
+      "narration": { "en": { "script": "Most of our units are let. The vacancy that remains is concentrated in two buildings, which is where the leasing effort should go." } } },
+    { "id": "income", "title": "Income", "role": "content", "source": "Company records", "elements": [
+      { "id": "h", "type": "text_block", "frame": { "x": 0.058, "y": 0.07, "w": 0.88, "h": 0.1 }, "props": { "text": "Income stayed above expenses every month", "size": "xl", "weight": "bold", "font": "display" } },
+      { "id": "c", "type": "line_chart", "data_ref": "monthly", "frame": { "x": 0.058, "y": 0.22, "w": 0.884, "h": 0.64 }, "props": { "x": "month_label", "series": [{ "key": "income", "label": "Income" }, { "key": "expenses", "label": "Expenses" }] } } ],
+      "notes": "Income is the dark line; the gap is our margin." },
+    { "id": "ask", "title": "Decision", "role": "closing", "elements": [
+      { "id": "h", "type": "text_block", "frame": { "x": 0.058, "y": 0.07, "w": 0.88, "h": 0.1 }, "props": { "text": "What we need today", "size": "xl", "weight": "bold", "font": "display" } },
+      { "id": "a", "type": "call_to_action", "frame": { "x": 0.058, "y": 0.24, "w": 0.884, "h": 0.6 }, "props": { "headline": "Approve the renewal programme", "actions": [
+        { "label": "Offer renewals 90 days before expiry", "owner": "Leasing", "due": "From January" },
+        { "label": "Report results at the next meeting", "owner": "Management", "due": "March" } ] } } ],
+      "notes": "Ask for the decision explicitly, then stop talking." }
+  ]
+}

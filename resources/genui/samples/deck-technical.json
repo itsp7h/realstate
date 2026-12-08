@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "kind": "deck",
+  "meta": { "title": "How the figures are produced", "description": "Technical: the data path from records to reports, with the numbers behind it.", "language": "en", "audience": "Finance and IT" },
+  "design": { "profile": "technical_architecture", "branding": "organization", "density": "dense" },
+  "settings": { "aspect_ratio": "16:9", "transition": "none" },
+  "data": {
+    "buildings": { "dataset": "portfolio.occupancy_by_building" },
+    "monthly": { "dataset": "finance.pnl_monthly", "params": { "year": 2026 } }
+  },
+  "slides": [
+    { "id": "agenda", "title": "Agenda", "role": "agenda", "elements": [
+      { "id": "h", "type": "text_block", "frame": { "x": 0.058, "y": 0.07, "w": 0.88, "h": 0.1 }, "props": { "text": "What this covers", "size": "xl", "weight": "bold", "font": "display" } },
+      { "id": "a", "type": "agenda", "frame": { "x": 0.058, "y": 0.22, "w": 0.6, "h": 0.62 }, "props": { "items": [{ "label": "The data path", "detail": "From a lease to a report" }, { "label": "Occupancy, precisely" }, { "label": "Monthly results" }] } } ] },
+    { "id": "path", "title": "Data path", "role": "content", "elements": [
+      { "id": "h", "type": "text_block", "frame": { "x": 0.058, "y": 0.07, "w": 0.88, "h": 0.1 }, "props": { "text": "Every figure starts as a record", "size": "xl", "weight": "bold", "font": "display" } },
+      { "id": "b1", "type": "shape", "frame": { "x": 0.06, "y": 0.4, "w": 0.18, "h": 0.18 }, "props": { "shape": "rounded", "fill": "ink", "label": "Lease" } },
+      { "id": "b2", "type": "shape", "frame": { "x": 0.3, "y": 0.4, "w": 0.18, "h": 0.18 }, "props": { "shape": "rounded", "fill": "surface", "stroke": "muted", "label": "Invoice" } },
+      { "id": "b3", "type": "shape", "frame": { "x": 0.54, "y": 0.4, "w": 0.18, "h": 0.18 }, "props": { "shape": "rounded", "fill": "surface", "stroke": "muted", "label": "Payment" } },
+      { "id": "b4", "type": "shape", "frame": { "x": 0.78, "y": 0.4, "w": 0.16, "h": 0.18 }, "props": { "shape": "rounded", "fill": "accent_soft", "stroke": "accent", "label": "Report" } },
+      { "id": "k1", "type": "connector", "props": { "from": "b1", "to": "b2" } },
+      { "id": "k2", "type": "connector", "props": { "from": "b2", "to": "b3" } },
+      { "id": "k3", "type": "connector", "props": { "from": "b3", "to": "b4", "label": "nightly", "tone": "accent" } },
+      { "id": "n", "type": "text_block", "frame": { "x": 0.06, "y": 0.7, "w": 0.7, "h": 0.1 }, "props": { "text": "Reports read the records directly; nothing is copied into a separate store.", "size": "s", "tone": "muted" } } ],
+      "notes": "Stress that there is one source of truth." },
+    { "id": "occ", "title": "Occupancy", "role": "content", "source": "portfolio.occupancy_by_building", "elements": [
+      { "id": "h", "type": "text_block", "frame": { "x": 0.058, "y": 0.07, "w": 0.88, "h": 0.1 }, "props": { "text": "Occupancy = occupied units / all units", "size": "xl", "weight": "bold", "font": "display" } },
+      { "id": "t", "type": "data_table", "data_ref": "buildings", "frame": { "x": 0.058, "y": 0.22, "w": 0.884, "h": 0.6 }, "props": { "columns": [{ "key": "building" }, { "key": "units" }, { "key": "occupied_units" }, { "key": "vacant_units" }, { "key": "occupancy_pct" }], "totals": ["units", "occupied_units", "vacant_units"] } } ] },
+    { "id": "results", "title": "Monthly results", "role": "content", "elements": [
+      { "id": "h", "type": "text_block", "frame": { "x": 0.058, "y": 0.07, "w": 0.88, "h": 0.1 }, "props": { "text": "Profit is income less expenses, by invoice month", "size": "xl", "weight": "bold", "font": "display" } },
+      { "id": "c", "type": "stacked_bar_chart", "data_ref": "monthly", "frame": { "x": 0.058, "y": 0.22, "w": 0.6, "h": 0.64 }, "props": { "x": "month_label", "series": [{ "key": "income", "label": "Income" }, { "key": "credit_notes", "label": "Credit notes" }] } },
+      { "id": "m", "type": "methodology", "frame": { "x": 0.68, "y": 0.22, "w": 0.26, "h": 0.64 }, "props": { "text": "Credit notes reduce income in the month they are issued. Expenses include landlord-paid utilities and maintenance.", "bindings": ["monthly"] } } ] }
+  ]
+}

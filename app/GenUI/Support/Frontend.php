@@ -60,7 +60,13 @@ class Frontend
         });
     }
 
-    private function assetBuilt(): bool
+    /** Tags for another GenUI entry (e.g. the playground), or nothing when it is not built. */
+    public function entryTags(string $entry): HtmlString
+    {
+        return new HtmlString($this->assetBuilt($entry) ? Vite::withEntryPoints([$entry])->toHtml() : '');
+    }
+
+    public function assetBuilt(string $entry = self::ENTRY): bool
     {
         if (Vite::isRunningHot()) {
             return true;
@@ -71,6 +77,6 @@ class Frontend
         }
         $json = json_decode((string) file_get_contents($manifest), true);
 
-        return is_array($json) && isset($json[self::ENTRY]);
+        return is_array($json) && isset($json[$entry]);
     }
 }

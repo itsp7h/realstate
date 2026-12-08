@@ -11,7 +11,7 @@ Persistent checklist (§2). `[x]` done and verified · `[~]` partial · `[ ]` no
 - [x] M5 MCP server `/mcp/genui` — 14 tools (incl. `genui_export`, `genui_slideshow`); token UI on the AI reports page
 - [x] M6 Renderer — framework-free runtime + viewer, 86 component renderers, ECharts 6 (SVG), server-paged tables, drill, live epochs, light/dark/RTL; visually QA'd
 - [x] M7 Print + PDF (Arabic decks now print in IBM Plex Sans Arabic: the deck root carries lang/dir) — headless Chromium (playwright-core), frozen snapshot, cover/TOC/watermark, exact totals; CSV/zip. **Engine not installed on the server** (see blockers)
-- [~] M8 Library, settings — AI reports pages (library with server-side filters, detail, assistants/tokens, screens, admin settings) done; playground not started
+- [x] M8 Library, settings, playground — AI reports pages (library with server-side filters, detail, assistants/tokens, screens, admin settings) and the development playground (samples, catalog, validate + preview with synthetic figures)
 - [x] M9 UPD + slide composition — slide renderer (frames, grid, connectors, backgrounds), layout validator
 - [x] M10 Studio + player — rail/stage/notes studio, full-screen player, transitions, `genui_slideshow` remote
 - [x] M11 Presentation PDF, speaker notes (TXT/MD/DOCX/PDF) and **editable PPTX** (see below). Opening the PPTX in PowerPoint / LibreOffice Impress is **not yet tested** (neither is on this server)
@@ -58,3 +58,23 @@ Persistent checklist (§2). `[x]` done and verified · `[~]` partial · `[ ]` no
 - Attention feed shows accountants items whose pages 403 — GenUI filters them out.
 - Outstanding balances (`Invoice::balance_due`, ageing, ledger, VAT schedule) include cancelled invoices.
 - `deleted_at` columns exist but no model uses SoftDeletes.
+
+## Development playground (M8, §30 / §70)
+
+`/ai-reports/playground`, admins only, **off in production** unless `GENUI_PLAYGROUND=true`
+(the routes answer 404 when off).
+
+- **Samples** (`resources/genui/samples/*.json`, all validated by the test suite):
+  - four reports, each built differently: executive, financial, operations, and an Arabic report;
+  - four presentations from the same monthly figures (`finance.pnl_monthly`): executive, technical, financial and educational. Each has its own design profile, composition and narrative, and the educational one has English and Arabic narration and speaker notes.
+- **Catalog**: every component with server-side search, category and context filters, pagination, clickable rows and a detail panel (settings, columns it reads, samples that use it).
+- **Check and preview**:
+  - The definition goes through the same validator as an assistant's, and errors come back by JSON path.
+  - Valid definitions render with the live renderer in light or dark, as written or English/Arabic, at full, tablet, phone or A4 width.
+  - Decks render in the studio with thumbnails, notes and narration, plus an off-screen overflow check per slide.
+- **Synthetic figures**:
+  - Each dataset's real columns with invented, deterministic, internally consistent rows (`App\GenUI\Playground\SyntheticData`), labelled "Synthetic demonstration data, not company records".
+  - No company record is read, and a dataset the role cannot read is not faked either.
+- **Save to library**: validates again and stores a normal document (origin `playground`). From there, PDF/PPTX/package exports are tested the same way as any document.
+- Not in the playground: voice samples and audio generation (no voice engine on this server, see M12), and simulated MCP display targeting (use a real assistant connection and the Screens page).
+

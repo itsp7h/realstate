@@ -6,6 +6,9 @@
 
 .gx-chart { width: 100%; min-width: 0; position: relative; }
 .gx-chart > div { max-width: 100%; }
+/* The SVG layer lays itself out from the chart options (which already mirror for RTL);
+   an inherited rtl direction flips text anchors and hides axis labels behind bars. */
+.gx-chart > div:first-child { direction: ltr; }
 .gx-chart.is-drillable { cursor: pointer; }
 
 .gx-chart-caption {
