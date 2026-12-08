@@ -2,6 +2,8 @@
 <style>
 /* AI reports pages. App tokens only; the one bold element is the navy
    "connect" panel, which borrows the report masthead (navy + one gold rule). */
+/* Empty states written as icon + sentence: the icon sits above, the line wraps under it. */
+.empty-state > i:first-child { display: block; margin: 0 auto var(--sp-3); font-size: var(--fs-2xl); color: var(--text-faint); }
 .gxa-kind { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-secondary); white-space: nowrap; }
 .gxa-kind i { width: 14px; text-align: center; color: var(--text-muted); }
 .gxa-title-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

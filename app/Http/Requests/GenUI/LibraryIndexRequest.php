@@ -20,6 +20,7 @@ class LibraryIndexRequest extends FormRequest
             'kind' => ['nullable', 'string', 'in:report,deck'],
             'mode' => ['nullable', 'string', 'in:live,snapshot'],
             'favorite' => ['nullable', 'boolean'],
+            'status' => ['nullable', 'string', 'in:deleted'],
             'sort' => ['nullable', 'string', 'in:'.implode(',', array_keys(Document::SORTS))],
             'dir' => ['nullable', 'string', 'in:asc,desc'],
             'page' => ['nullable', 'integer', 'min:1'],
@@ -31,6 +32,7 @@ class LibraryIndexRequest extends FormRequest
         return [
             'kind.in' => 'Choose reports or presentations.',
             'mode.in' => 'Choose live or snapshot.',
+            'status.in' => 'Choose deleted, or leave it empty for current reports.',
             'sort.in' => 'That sort order is not available.',
         ];
     }

@@ -116,7 +116,80 @@ class AiReportsPagesTest extends TestCase
         $this->assertTrue($doc->fresh()->is_favorite);
 
         $this->delete("/ai-reports/{$doc->id}")->assertRedirect(route('genui.library.index'));
-        $this->assertNull($doc->fresh());
+        $this->assertSame('archived', $doc->fresh()->status, 'delete keeps the report');
+    }
+
+    // ── history: nothing is ever erased ────────────────────────────────
+
+    public function test_deleted_reports_are_kept_listed_under_deleted_and_restorable(): void
+    {
+        $doc = $this->report('Occupancy review');
+        $this->delete("/ai-reports/{$doc->id}")->assertSessionHas('success');
+
+        $fresh = $doc->fresh();
+        $this->assertNotNull($fresh->archived_at);
+        $this->get('/ai-reports')->assertOk()->assertDontSee('data-href="'.route('genui.library.show', $doc).'"', false);
+        $this->get('/ai-reports?status=deleted')->assertOk()->assertSee('Occupancy review')->assertSee('Restore');
+        $this->get('/ai-reports?status=bogus')->assertSessionHasErrors('status');
+        $this->get(route('genui.library.show', $doc))->assertOk()->assertSee('Restore');
+
+        $this->post(route('genui.library.restore', $doc))->assertRedirect(route('genui.library.show', $doc));
+        $this->assertSame('saved', $doc->fresh()->status);
+        $this->assertNull($doc->fresh()->archived_at);
+        $this->assertDatabaseHas('genui_activity', ['action' => 'library.restore', 'document_id' => $doc->id]);
+    }
+
+    public function test_someone_else_cannot_restore_my_report(): void
+    {
+        $doc = $this->report('Mine');
+        app(DocumentService::class)->archive($doc);
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $this->post(route('genui.library.restore', $doc))->assertNotFound();
+        $this->assertSame('archived', $doc->fresh()->status);
+    }
+
+    public function test_every_version_is_kept_and_the_version_list_pages(): void
+    {
+        $doc = $this->report('Occupancy review');
+        $svc = app(DocumentService::class);
+        for ($i = 2; $i <= 25; $i++) {
+            $svc->revise($doc, $this->user, $this->sampleReport(['meta' => ['title' => "Occupancy review v{$i}"]]), $i - 1);
+            $doc->refresh();
+        }
+        $this->assertSame(25, $doc->current_version);
+        $this->assertSame(25, $doc->versions()->count(), 'no version is pruned');
+        $this->get(route('genui.library.show', $doc))->assertOk()->assertSee('versions=2', false);
+    }
+
+    public function test_first_render_of_a_version_is_kept_and_can_be_reopened_as_shown(): void
+    {
+        $doc = $this->report('Occupancy review');
+        $live = $this->getJson("/genui/documents/{$doc->id}/render")->assertOk();
+        $this->getJson("/genui/documents/{$doc->id}/render")->assertOk();
+
+        $shown = \App\Models\GenUI\Snapshot::where('document_id', $doc->id)->where('reason', 'shown')->get();
+        $this->assertCount(1, $shown, 'one copy per version, taken on its first render');
+        $this->assertSame($live->json('data'), $shown[0]->data);
+
+        $this->get(route('genui.library.show', $doc))->assertOk()->assertSee('data-genui-snapshot="'.$shown[0]->id.'"', false);
+
+        $again = $this->getJson("/genui/documents/{$doc->id}/render?snapshot={$shown[0]->id}")->assertOk()
+            ->assertJsonPath('as_shown', true)->assertJsonPath('live', false)->assertJsonPath('snapshot', $shown[0]->id);
+        $this->assertSame($live->json('data'), $again->json('data'));
+
+        $this->getJson("/genui/documents/{$doc->id}/render?snapshot=not-a-valid-id")->assertStatus(422);
+        $other = $this->report('Other');
+        $this->getJson("/genui/documents/{$other->id}/render?snapshot={$shown[0]->id}")->assertNotFound();
+
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $this->getJson("/genui/documents/{$doc->id}/render?snapshot={$shown[0]->id}")->assertNotFound();
+    }
+
+    public function test_someone_viewing_a_shared_report_does_not_create_copies(): void
+    {
+        $doc = $this->report('Mine');
+        $viewer = User::factory()->create(['role' => 'admin']);
+        $this->assertNull(app(DocumentService::class)->rememberShown($doc, $viewer, ['version' => 1, 'data' => []]));
     }
 
     // ── connections ─────────────────────────────────────────────────────

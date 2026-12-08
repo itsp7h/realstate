@@ -9,6 +9,7 @@ use App\GenUI\Support\Audit;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GenUI\LibraryIndexRequest;
 use App\Models\GenUI\Document;
+use App\Models\GenUI\Snapshot;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -31,6 +32,7 @@ class LibraryController extends Controller
             'filters' => $filters,
             'counts' => Document::ownedBy($request->user())->where('status', '!=', 'archived')
                 ->selectRaw('kind, count(*) as n')->groupBy('kind')->pluck('n', 'kind'),
+            'deletedCount' => Document::ownedBy($request->user())->where('status', 'archived')->count(),
         ]);
     }
 
@@ -40,7 +42,10 @@ class LibraryController extends Controller
 
         return view('genui.library.show', [
             'document' => $document,
-            'versions' => $document->versions()->latest('version')->limit(15)->get(),
+            'versions' => $document->versions()->latest('version')->paginate(15, ['*'], 'versions')->withQueryString(),
+            // The figures each version was first shown with, to reopen it exactly as it was.
+            'shown' => Snapshot::where('document_id', $document->id)->where('reason', 'shown')
+                ->get(['id', 'version', 'data_as_of'])->keyBy('version'),
             'exports' => $document->exports()->where('user_id', $request->user()->id)->latest()->limit(10)->get(),
             'showingOn' => array_map(fn ($d) => $d->name, app(DisplayService::class)->showing($request->user(), $document)),
             'exportFormats' => ExportService::FORMATS,
@@ -63,14 +68,24 @@ class LibraryController extends Controller
         return back()->with('success', $document->is_favorite ? 'Added to favourites.' : 'Removed from favourites.');
     }
 
+    /** Deleting keeps the report: it moves to Deleted, with every version, and can be restored. */
     public function destroy(Request $request, Document $document): RedirectResponse
     {
         $this->authorizeOwner($request, $document);
         $title = $document->title;
-        $this->audit->log('library.delete', $request->user()->id, ['title' => $title], 'web', documentId: $document->id);
-        $document->delete();
+        $this->docs->archive($document);
+        $this->audit->log('library.delete', $request->user()->id, ['title' => $title, 'kept' => true], 'web', documentId: $document->id);
 
-        return redirect()->route('genui.library.index')->with('success', "Deleted \"{$title}\".");
+        return redirect()->route('genui.library.index')->with('success', "Moved \"{$title}\" to Deleted. You can restore it from there.");
+    }
+
+    public function restore(Request $request, Document $document): RedirectResponse
+    {
+        $this->authorizeOwner($request, $document);
+        $this->docs->unarchive($document);
+        $this->audit->log('library.restore', $request->user()->id, ['title' => $document->title], 'web', documentId: $document->id);
+
+        return redirect()->route('genui.library.show', $document)->with('success', "Restored \"{$document->title}\" to the library.");
     }
 
     private function authorizeOwner(Request $request, Document $document): void

@@ -15,12 +15,12 @@ All results are structured JSON with `ok`. Failures carry `error` (a stable code
 | `genui_datasets` | List or describe datasets (columns, params, calculation notes, sensitivity) | `action`, `key` |
 | `genui_query_data` | Read ≤200 rows of a dataset (with transform) before writing narrative | `dataset`, `params`, `transform` |
 | `genui_validate` | Validate a definition without saving | `definition` |
-| `genui_present` | Save + show on a display; returns the **true** delivery state | `definition` \| `document_id`, `display`, `view`, `wait` |
+| `genui_present` | Save + show on a display; returns the **true** delivery state | `definition` \| `document_id`, `display`, `view`, `wait`, `snapshot_id` (reopen a version as it was shown) |
 | `genui_update` | Incremental operations (by id) or full redesign; new version; updates open displays | `document_id`, `base_version`, `operations` \| `definition` |
 | `genui_display_control` | highlight / focus / filters / view / resize / theme / refresh / close / move / duplicate_to / compare | `action`, `document_id`, … |
 | `genui_displays` | Connected displays, what each shows, recent user interactions; rename / set_default | `action` |
 | `genui_status` | Versions, where shown, delivery of recent events (with browser diagnostics), exports | `document_id` |
-| `genui_library` | list / get (optionally with data) / save / duplicate / history / restore / delete | `action`, … |
+| `genui_library` | list (`deleted: true` for deleted ones) / get (optionally with data) / save / duplicate / history (each version's `as_shown` snapshot) / restore / delete (moves to Deleted, kept) / undelete | `action`, … |
 | `genui_export` | start / status / list exports: `pdf`, `pptx`, `data_csv`, `speaker_notes_pdf/txt/md/docx`, `narration_script`, `subtitles_srt/vtt`, `transcript`, `package_zip` (only formats `genui_capabilities` reports available) | `action`, `document_id`, `format` |
 | `genui_slideshow` | Drive a deck like a presenter's remote: start / next / previous / goto / end / notes. Opens the deck on the display first if needed. Full screen needs a click in the tab; without one the player fills the window | `action`, `document_id`, `index` \| `slide_id`, `display` |
 

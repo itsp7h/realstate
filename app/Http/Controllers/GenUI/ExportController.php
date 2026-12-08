@@ -9,6 +9,7 @@ use App\GenUI\Support\Audit;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GenUI\StartExportRequest;
 use App\Models\GenUI\Document;
+use App\Models\GenUI\Snapshot;
 use App\Models\GenUI\Export;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,9 +27,16 @@ class ExportController extends Controller
         if (isset($data['version']) && $data['version'] > $document->current_version) {
             return response()->json(['message' => 'That version does not exist.', 'errors' => ['version' => ['That version does not exist.']]], 422);
         }
+        // Downloading a version opened "as shown" exports those same figures, not today's.
+        $snapshot = null;
+        if (! empty($data['snapshot'])) {
+            $snapshot = Snapshot::where('document_id', $document->id)->findOrFail($data['snapshot']);
+            abort_unless($this->docs->snapshotAccessible($snapshot, $request->user()), 404);
+            $data['version'] = $snapshot->version;
+        }
         try {
             $export = $this->exports->start($document, $request->user(), $data['format'],
-                array_intersect_key($data, array_flip(['orientation', 'color_mode', 'cover', 'language', 'include_data'])), $data['version'] ?? null);
+                array_intersect_key($data, array_flip(['orientation', 'color_mode', 'cover', 'language', 'include_data'])), $data['version'] ?? null, $snapshot);
         } catch (ExportException $e) {
             // Busy is temporary (try again); everything else is about the request itself.
             $status = in_array($e->codeName, ['too_many_jobs', 'server_busy'], true) ? 429 : 422;

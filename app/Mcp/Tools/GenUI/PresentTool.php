@@ -14,6 +14,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 Create a report or deck from a definition (or reopen a saved document) and open it on one of the user's connected displays. The definition is validated first; on errors nothing is saved or shown and you get field-level hints.
 Returns document_id + version (use them for follow-ups) and the TRUE delivery state: rendered (browser confirmed), acknowledged, delivered, accepted (display not polling yet), render_failed, or no_display. Never tell the user it is on screen unless delivery is "rendered".
 For decks, view "slides" opens the studio and "player" starts the full-screen presentation (browsers may require one click to allow full screen/audio).
+To show a past report exactly as the user saw it (same figures as that day), pass document_id + snapshot_id from genui_library history; without it, a saved report reopens with today's figures.
 TXT)]
 class PresentTool extends GenUITool
 {
@@ -23,6 +24,7 @@ class PresentTool extends GenUITool
             'definition' => S::obj()->allowAdditional()->describe('A report (URD) or deck (UPD) definition. Omit to present document_id.'),
             'document_id' => S::str(26),
             'version' => S::int(1),
+            'snapshot_id' => S::str(26)->describe('From genui_library history (as_shown.snapshot_id): reopen that version with the figures it first showed.'),
             'display' => S::str(64)->describe('Display id or name ("Office desktop"). Default: the user\'s default/most recent display.'),
             'view' => S::enum(['live', 'a4', 'slides', 'player'])->describe('Reports: live (default) or a4 preview. Decks: slides (studio, default) or player.'),
             'mode' => S::enum(['modal', 'drawer', 'fullscreen'])->describe('Override the definition\'s presentation mode.'),
@@ -45,6 +47,14 @@ class PresentTool extends GenUITool
             $created = true;
         } else {
             $doc = $this->document($args['document_id'], $user);
+        }
+        $snapshot = null;
+        if (! empty($args['snapshot_id'])) {
+            $snapshot = \App\Models\GenUI\Snapshot::where('document_id', $doc->id)->find($args['snapshot_id']);
+            if ($snapshot === null) {
+                throw new ToolException('not_found', 'That saved copy of the figures does not belong to this document.', ['suggested_action' => 'Call genui_library {action:"history"} for its as_shown snapshot ids.']);
+            }
+            $args['version'] = $snapshot->version;
         }
         $version = $args['version'] ?? $doc->current_version;
         if ($version > $doc->current_version) {
@@ -74,6 +84,7 @@ class PresentTool extends GenUITool
         $event = $displays->dispatch($display, 'present', array_filter([
             'view' => $view,
             'mode' => $args['mode'] ?? null,
+            'snapshot' => $snapshot?->id,
         ]), $doc, $version);
         $doc->update(['last_presented_at' => now()]);
 
@@ -81,6 +92,8 @@ class PresentTool extends GenUITool
             $event = $displays->awaitOutcome($event);
         }
 
-        return $base + ['display' => $display->summary(), 'view' => $view] + DisplayService::describe($event);
+        return $base + ['display' => $display->summary(), 'view' => $view]
+            + ($snapshot ? ['as_shown_on' => $snapshot->data_as_of->toAtomString()] : [])
+            + DisplayService::describe($event);
     }
 }

@@ -62,6 +62,7 @@ Route::middleware(['auth', 'genui'])->prefix('ai-reports')->name('genui.')->wher
     Route::post('/{document}/duplicate', [LibraryController::class, 'duplicate'])->name('library.duplicate');
     Route::post('/{document}/favorite', [LibraryController::class, 'favorite'])->name('library.favorite');
     Route::delete('/{document}', [LibraryController::class, 'destroy'])->name('library.destroy');
+    Route::post('/{document}/restore', [LibraryController::class, 'restore'])->name('library.restore');
 });
 
 // Development playground (admins; off in production unless GENUI_PLAYGROUND=true).

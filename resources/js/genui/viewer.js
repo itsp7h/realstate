@@ -45,7 +45,7 @@ export class Viewer {
             this.open.set(id, p);
         }
         const opts = ev.payload || {};
-        await p.load(ev.version, { mode: opts.mode, view: opts.view, animate: !restoring, size: opts.size, filters: opts.filters });
+        await p.load(ev.version, { mode: opts.mode, view: opts.view, animate: !restoring, size: opts.size, filters: opts.filters, snapshot: opts.snapshot });
         this.focusOnly(p);
         this.persist();
         return p.diagnostics();
@@ -127,7 +127,7 @@ export class Viewer {
     persist() {
         try {
             sessionStorage.setItem(STORE, JSON.stringify([...this.open.values()].map((p) => ({
-                document_id: p.id, version: p.version, view: p.view, size: p.size, minimized: p.minimized, filters: p.filters,
+                document_id: p.id, version: p.version, view: p.view, size: p.size, minimized: p.minimized, filters: p.filters, snapshot: p.snapshotId || null,
             }))));
         } catch { /* storage full or disabled */ }
     }
@@ -140,7 +140,7 @@ export class Viewer {
             try {
                 const p = new Presentation(this, s.document_id);
                 this.open.set(s.document_id, p);
-                await p.load(s.version, { animate: false, view: s.view, size: s.size, filters: s.filters });
+                await p.load(s.version, { animate: false, view: s.view, size: s.size, filters: s.filters, snapshot: s.snapshot || null });
                 if (s.minimized) p.minimize();
             } catch {
                 this.open.delete(s.document_id);
@@ -182,9 +182,11 @@ class Presentation {
     get title() { return this.payload?.document?.title || this.payload?.definition?.meta?.title; }
     get kind() { return this.payload?.document?.kind || 'report'; }
 
-    async load(version, { mode, view, animate = true, keepState = false, size, filters } = {}) {
+    async load(version, { mode, view, animate = true, keepState = false, size, filters, snapshot } = {}) {
         const scroll = keepState ? this.body?.scrollTop : 0;
-        const payload = await api('GET', routes.render(this.id, version));
+        // A snapshot reopens a version exactly as it was first shown; an update returns to live figures.
+        this.snapshotId = keepState ? null : (snapshot || null);
+        const payload = await api('GET', routes.render(this.id, version, this.snapshotId));
         this.payload = payload;
         this.version = payload.version;
         const pres = payload.definition?.presentation || {};
@@ -200,7 +202,8 @@ class Presentation {
         this.initFilterDefaults();
 
         this.build(animate && !reducedMotion());
-        if (Object.keys(this.activeOverrides()).length) await this.refreshData(false);
+        // Saved figures are shown as they were; filters would re-query today's records.
+        if (!payload.as_shown && Object.keys(this.activeOverrides()).length) await this.refreshData(false);
         else this.renderBody();
         if (keepState && this.body) this.body.scrollTop = scroll;
         this.liveEpochs = pickEpochs(payload.epochs, payload.depends_on);
@@ -262,6 +265,12 @@ class Presentation {
     provenanceChip() {
         const live = this.payload.live;
         const at = new Date(this.payload.resolved_at);
+        if (this.payload.as_shown) {
+            const day = Number.isNaN(at.getTime()) ? '' : at.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+            this.provEl = h('span', { class: 'gx-chip is-conf', title: 'This version with the figures it showed the first time it was opened' },
+                icon('clock-rotate-left'), `As shown on ${day}`);
+            return this.provEl;
+        }
         const time = Number.isNaN(at.getTime()) ? '' : at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         this.provEl = h('span', { class: ['gx-chip', live && 'is-live'], title: live ? 'Updates when the underlying records change' : 'Figures frozen at the time shown' },
             live ? h('span', { class: 'gx-live-dot', 'aria-hidden': 'true' }) : icon('camera'),
@@ -284,7 +293,9 @@ class Presentation {
             h('div', { class: 'gx-seg', role: 'group', 'aria-label': 'View' },
                 h('button', { type: 'button', class: 'gx-seg-btn', 'aria-pressed': this.view === 'live' ? 'true' : 'false', onclick: () => this.setView('live') }, 'Interactive'),
                 h('button', { type: 'button', class: 'gx-seg-btn', 'aria-pressed': this.view === 'a4' ? 'true' : 'false', onclick: () => this.setView('a4') }, 'A4 page')),
-            btn('rotate-right', 'Refresh data', () => this.refreshData()),
+            this.payload?.as_shown
+                ? btn('rotate-right', 'Show today’s figures', () => this.showToday())
+                : btn('rotate-right', 'Refresh data', () => this.refreshData()),
             this.exportControl(),
             btn('print', 'Print', () => this.print()),
             btn(sizeIc, this.size === 'full' ? 'Exit full screen' : 'Enlarge', () => this.setSize(this.size === 'full' ? 'standard' : this.size === 'standard' ? 'large' : 'full')),
@@ -308,7 +319,7 @@ class Presentation {
     async exportAs(format) {
         const toast = this.toast(`Preparing ${(exportLabels(this.kind)[format]?.[1] || format).replace(/ \(.*\)$/, '').toLowerCase()}…`, 'busy');
         try {
-            let { export: ex } = await api('POST', routes.exports(this.id), { format, version: this.version });
+            let { export: ex } = await api('POST', routes.exports(this.id), { format, version: this.version, ...(this.snapshotId ? { snapshot: this.snapshotId } : {}) });
             for (let i = 0; i < 90 && ['queued', 'running'].includes(ex.status); i++) {
                 await new Promise((r) => setTimeout(r, 1500));
                 ({ export: ex } = await api('GET', routes.exportStatus(ex.export_id)));
@@ -424,6 +435,12 @@ class Presentation {
         if (fromAI) this.build(false);
         this.viewer.interaction('filter', null, JSON.stringify(this.filters));
         await this.refreshData();
+        this.viewer.persist();
+    }
+
+    /** Leave an "as shown" copy for the same version with today's figures. */
+    async showToday() {
+        await this.load(this.version, { keepState: true, animate: false });
         this.viewer.persist();
     }
 

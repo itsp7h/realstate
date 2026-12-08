@@ -65,6 +65,7 @@ The ten decisions are in [ARCHITECTURE.md §1](ARCHITECTURE.md#1-key-decisions).
 | Definitions | URD (reports) and UPD (presentations) v1: closed schemas, validator with JSON-path errors and fix hints, normaliser, patch engine | `app/GenUI/Definition`, `Documents/PatchEngine.php` |
 | Data | 28 datasets, transforms (filter, derive incl. percent change / share / running total / rank, group, aggregate, sort, select, limit) in exact decimals, provenance and "as of" on every frame | `app/GenUI/Data`, `Adapters/RealEstate` |
 | Documents | Versions, restore, duplicate, frozen snapshots, live or frozen mode, library with server-side filters and pagination | `app/GenUI/Documents`, `/ai-reports` |
+| History | Nothing is erased: Delete (by a person or the assistant) moves a report to **Deleted**, from where it can be restored. Every version is kept. The first time a version is shown, its figures are kept, so it can be reopened later **as shown** that day, from the report page or by the assistant | `DocumentService::archive`, `rememberShown`, `library/show.blade.php` |
 | Displays | Register, poll, acknowledge, render confirmation, per-tab secret, named screens, delivery states that never over-claim | `app/GenUI/Display`, `resources/js/genui/runtime.js` |
 | Viewer | Modal, drawer and full screen; drill, highlight and focus from the assistant; filters are set from the chat and shown as read-only labels (no filter controls in the report); light and dark; Arabic RTL; A4 width | `resources/js/genui/viewer.js`, `render.js`, `components/*` |
 | Presentations | Slide canvas (frames, grid, connectors, backgrounds), layout validator, studio (rail, stage, notes), player with transitions, remote control | `deck.js`, `slides.js`, `app/GenUI/Presentation` |
@@ -112,9 +113,9 @@ changes no existing table. **It has not been run on any shared database.** It ru
 
 | Table | Holds |
 |---|---|
-| `genui_documents` | One row per report or presentation: owner, kind, title, mode, current version, visibility |
+| `genui_documents` | One row per report or presentation: owner, kind, title, mode, current version, visibility, `archived_at` when deleted |
 | `genui_document_versions` | Each saved definition, with who or what made it |
-| `genui_snapshots` | Frozen definition and resolved data for exports and frozen documents |
+| `genui_snapshots` | Frozen definition and resolved data for exports, frozen documents and the "as shown" copy of each version |
 | `genui_displays` | Registered browser tabs and named screens (secret stored hashed) |
 | `genui_display_events` | What was sent to a display and its delivery state |
 | `genui_exports` | Export jobs, files, status, metrics, expiry |
@@ -227,12 +228,12 @@ Charts stay vector graphics, and Arabic text is shaped correctly. See
 
 ## 13. Automated test results
 
-Run on 2026-12-08 on this branch, including the viewer and print fixes below:
+Run on 2026-12-08 on this branch, including the report-history work:
 
 | Suite | Result |
 |---|---|
-| Whole application, `php artisan test` | **1,295 passed**, 1 risky (pre-existing, not GenUI), 0 failed. 8,244 assertions in 168 s |
-| GenUI only (`tests/Feature/GenUI`) | **172 passed**, 2,629 assertions: Core 38, Datasets 21, Display 11, MCP 23, Pages 17, Playground 25, Publishing 28, Security 9 |
+| Whole application, `php artisan test` | **1,302 passed**, 1 risky (pre-existing, not GenUI), 0 failed. 8,313 assertions in 170 s |
+| GenUI only (`tests/Feature/GenUI`) | **179 passed**, 2,698 assertions, covering Core, Datasets, Display, MCP, Pages, Playground, Publishing and Security |
 | JavaScript, `npm run test:genui` | **20 passed** (number formatting, slide geometry, PPTX mapping) |
 
 The dataset tests compare GenUI's figures with the application's own services on the same fixtures, so a
@@ -409,6 +410,11 @@ production through `development` → `main`.
 - **Live updates** arrive by polling every 1–2 seconds rather than by push.
 - **Exports** run inside PHP-FPM unless a queue worker is configured.
 - **The A4 toggle** is a print-width preview; the PDF itself is the download.
+- **History and accounts:** reports belong to their owner. Deleting the person's user account also removes their
+  reports (database cascade), so deactivate rather than delete a user whose reports must stay. The 1,000-document
+  limit counts deleted reports too.
+- **"As shown" starts with this release:** reports shown before it have no kept copy of their figures; they
+  reopen with today's figures.
 - **Data findings that need owner decisions:**
   - Tenant P&L charges the whole portfolio's maintenance to every tenant.
   - Outstanding balances include cancelled invoices.

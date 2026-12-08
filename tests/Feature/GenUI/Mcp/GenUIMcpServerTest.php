@@ -259,7 +259,44 @@ class GenUIMcpServerTest extends TestCase
 
         [, $del] = $this->tool('genui_library', ['action' => 'delete', 'document_id' => $id]);
         $this->assertTrue($del['deleted']);
-        $this->assertNull(Document::find($id));
+        $this->assertTrue($del['kept']);
+        $this->assertSame('archived', Document::find($id)->status, 'the assistant cannot erase a report');
+        $this->assertDatabaseHas('genui_activity', ['action' => 'library.delete', 'document_id' => $id]);
+
+        [, $active] = $this->tool('genui_library', ['action' => 'list']);
+        $this->assertNotContains($id, array_column($active['documents'], 'id'));
+        [, $deleted] = $this->tool('genui_library', ['action' => 'list', 'deleted' => true]);
+        $this->assertSame([$id], array_column($deleted['documents'], 'id'));
+
+        [, $back] = $this->tool('genui_library', ['action' => 'undelete', 'document_id' => $id]);
+        $this->assertFalse($back['deleted']);
+        $this->assertSame('saved', Document::find($id)->status);
+    }
+
+    public function test_history_lists_the_as_shown_copy_and_present_can_reopen_it(): void
+    {
+        $display = $this->onlineDisplay();
+        [, $made] = $this->tool('genui_present', ['definition' => $this->sampleReport(), 'wait' => false]);
+        $id = $made['document_id'];
+
+        [, $before] = $this->tool('genui_library', ['action' => 'history', 'document_id' => $id]);
+        $this->assertNull($before['versions'][0]['as_shown']);
+
+        $this->getJson("/genui/documents/{$id}/render")->assertOk();
+        [, $hist] = $this->tool('genui_library', ['action' => 'history', 'document_id' => $id]);
+        $snap = $hist['versions'][0]['as_shown']['snapshot_id'];
+        $this->assertNotEmpty($snap);
+
+        [$err, $shown] = $this->tool('genui_present', ['document_id' => $id, 'snapshot_id' => $snap, 'wait' => false]);
+        $this->assertFalse($err, json_encode($shown));
+        $this->assertArrayHasKey('as_shown_on', $shown);
+        $ev = $display->events()->latest('seq')->first();
+        $this->assertSame('present', $ev->type);
+        $this->assertSame($snap, $ev->payload['snapshot']);
+
+        [, $other] = $this->tool('genui_present', ['definition' => $this->sampleReport(), 'wait' => false]);
+        [$err] = $this->tool('genui_present', ['document_id' => $other['document_id'], 'snapshot_id' => $snap, 'wait' => false]);
+        $this->assertTrue($err, 'a snapshot of another report is refused');
     }
 
     public function test_query_data_respects_role_areas(): void

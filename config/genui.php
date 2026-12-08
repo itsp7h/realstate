@@ -31,7 +31,7 @@ return [
         'max_render_rows' => 2000,              // rows shipped to a browser per binding
         'max_slides' => 60,
         'max_elements_per_slide' => 30,
-        'max_versions_kept' => 200,
+        'max_versions_kept' => 0,    // 0 = keep every version
         'max_narration_seconds' => 3600,
         'max_export_bytes' => 268435456,        // 256 MB package cap
         'concurrent_jobs_per_user' => 3,

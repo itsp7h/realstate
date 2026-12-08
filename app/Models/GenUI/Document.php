@@ -21,7 +21,7 @@ class Document extends Model
 
     protected $fillable = [
         'kind', 'user_id', 'title', 'description', 'status', 'mode', 'current_version',
-        'tags', 'is_favorite', 'origin', 'client_name', 'thumbnail_path', 'last_presented_at',
+        'tags', 'is_favorite', 'origin', 'client_name', 'thumbnail_path', 'last_presented_at', 'archived_at',
     ];
 
     protected $casts = [
@@ -29,7 +29,13 @@ class Document extends Model
         'is_favorite' => 'boolean',
         'current_version' => 'integer',
         'last_presented_at' => 'datetime',
+        'archived_at' => 'datetime',
     ];
+
+    public function isArchived(): bool
+    {
+        return $this->status === 'archived';
+    }
 
     public function owner(): BelongsTo
     {
@@ -81,7 +87,8 @@ class Document extends Model
      */
     public function scopeLibrary($query, array $f)
     {
-        $query->where('status', '!=', 'archived');
+        // "Deleted" reports are archived, never erased, so they can be found and restored.
+        ($f['status'] ?? null) === 'deleted' ? $query->where('status', 'archived') : $query->where('status', '!=', 'archived');
         if (($f['search'] ?? '') !== '') {
             $term = '%'.$f['search'].'%';   // bound as a parameter; a typed % only widens the user's own search
             $query->where(fn ($q) => $q->where('title', 'like', $term)->orWhere('description', 'like', $term));

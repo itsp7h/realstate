@@ -67,6 +67,29 @@ class ExportsTest extends TestCase
         $this->assertSame('Al Waha', CsvExporter::safe('Al Waha'));
     }
 
+    public function test_a_download_of_an_as_shown_copy_uses_its_kept_figures(): void
+    {
+        $doc = $this->doc();
+        $this->getJson("/genui/documents/{$doc->id}/render")->assertOk();
+        $shown = \App\Models\GenUI\Snapshot::where('document_id', $doc->id)->where('reason', 'shown')->firstOrFail();
+        // Mark the kept copy so it is clear which figures went into the file.
+        $data = $shown->data;
+        $data['monthly']['rows'][0]['income'] = '777.777';
+        $shown->update(['data' => $data]);
+
+        $res = $this->postJson("/genui/documents/{$doc->id}/exports", ['format' => 'data_csv', 'snapshot' => $shown->id])->assertStatus(202);
+        $export = Export::findOrFail($res->json('export.export_id'));
+        $this->assertSame($shown->id, $export->snapshot_id, 'no new snapshot of today');
+        $zip = new \ZipArchive;
+        $zip->open($this->get("/genui/exports/{$export->id}/download")->assertOk()->getFile()->getPathname());
+        $this->assertStringContainsString('777.777', $zip->getFromName('monthly.csv'));
+
+        $this->postJson("/genui/documents/{$doc->id}/exports", ['format' => 'data_csv', 'snapshot' => 'nope'])
+            ->assertStatus(422)->assertJsonValidationErrors(['snapshot']);
+        $other = $this->doc();
+        $this->postJson("/genui/documents/{$other->id}/exports", ['format' => 'data_csv', 'snapshot' => $shown->id])->assertNotFound();
+    }
+
     public function test_pdf_is_refused_truthfully_when_the_engine_is_missing(): void
     {
         $doc = $this->doc();

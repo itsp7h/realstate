@@ -35,6 +35,16 @@
 
 <div class="section-stack">
 
+    @if($document->isArchived())
+    <div class="alert alert-warning" role="status" style="display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;">
+        <i class="fa-solid fa-trash-can"></i>
+        <span style="flex:1;min-width:16rem;">This {{ $isDeck ? 'presentation' : 'report' }} was deleted{{ $document->archived_at ? ' on '.$document->archived_at->format('d M Y') : '' }}. It is kept with all its versions; restore it to put it back in the library.</span>
+        <form method="POST" action="{{ route('genui.library.restore', $document) }}">@csrf
+            <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-rotate-left"></i> Restore</button>
+        </form>
+    </div>
+    @endif
+
     <div class="card">
         <div class="card-header">
             <div class="card-header-icon"><i class="fa-solid {{ $isDeck ? 'fa-person-chalkboard' : 'fa-file-lines' }}"></i></div>
@@ -100,12 +110,12 @@
             <div class="card-header-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
             <div class="card-header-text">
                 <div class="card-title">Versions</div>
-                <div class="card-subtitle">Every change an assistant or you made. Ask the assistant to restore one if you need it back.</div>
+                <div class="card-subtitle">Every version is kept. Open one as it was first shown, with the figures from that day, or ask the assistant to restore it.</div>
             </div>
         </div>
         <div class="table-wrap">
             <table>
-                <thead><tr><th>Version</th><th>What changed</th><th>By</th><th>When</th></tr></thead>
+                <thead><tr><th>Version</th><th>What changed</th><th>By</th><th>When</th><th style="text-align:right;">As shown</th></tr></thead>
                 <tbody>
                     @foreach($versions as $v)
                     <tr>
@@ -113,11 +123,27 @@
                         <td data-label="What changed">{{ $v->change_summary ?: ($v->version === 1 ? 'First version' : 'Updated') }}</td>
                         <td data-label="By">{{ $origins[$v->origin] ?? 'Assistant' }}</td>
                         <td data-label="When" style="font-size:12.5px;color:var(--text-muted);white-space:nowrap;">{{ $v->created_at?->format('d M Y, H:i') }}</td>
+                        <td data-label="As shown" style="text-align:right;">
+                            @if($snap = $shown->get($v->version))
+                            <button type="button" class="btn btn-outline btn-sm" data-genui-open="{{ $document->id }}" data-genui-snapshot="{{ $snap->id }}" disabled
+                                    title="Opens v{{ $v->version }} with the figures it showed on {{ $snap->data_as_of->format('d M Y, H:i') }}">
+                                <i class="fa-solid fa-clock-rotate-left"></i> {{ $snap->data_as_of->format('d M Y, H:i') }}
+                            </button>
+                            @else
+                            <span style="font-size:12.5px;color:var(--text-muted);">Not shown yet</span>
+                            @endif
+                        </td>
                     </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
+        @if($versions->hasPages())
+        <div class="table-footer">
+            <div class="result-count">Showing <strong>{{ $versions->firstItem() }}–{{ $versions->lastItem() }}</strong> of <strong>{{ $versions->total() }}</strong> versions</div>
+            {{ $versions->links() }}
+        </div>
+        @endif
     </div>
 
     <div style="display:flex;gap:var(--sp-2);flex-wrap:wrap;">
@@ -127,8 +153,8 @@
         <form method="POST" action="{{ route('genui.library.favorite', $document) }}">@csrf
             <button type="submit" class="btn btn-outline"><i class="fa-{{ $document->is_favorite ? 'solid' : 'regular' }} fa-star"></i> {{ $document->is_favorite ? 'Remove from favourites' : 'Add to favourites' }}</button>
         </form>
-        @if(auth()->user()->canDelete())
-        <form method="POST" action="{{ route('genui.library.destroy', $document) }}" onsubmit="return confirm('Delete this {{ $isDeck ? 'presentation' : 'report' }}, its versions and downloads? This cannot be undone.')" style="margin-inline-start:auto;">
+        @if(auth()->user()->canDelete() && ! $document->isArchived())
+        <form method="POST" action="{{ route('genui.library.destroy', $document) }}" onsubmit="return confirm('Move this {{ $isDeck ? 'presentation' : 'report' }} to Deleted? It is kept with all its versions and can be restored.')" style="margin-inline-start:auto;">
             @csrf @method('DELETE')
             <button type="submit" class="btn btn-danger"><i class="fa-solid fa-trash-can"></i> Delete</button>
         </form>
@@ -140,18 +166,19 @@
 <script>
 // The viewer is the AI reports runtime; the button waits until it has loaded.
 (function () {
-    const btn = document.querySelector('[data-genui-open]');
-    const open = () => window.GenUI?.open(btn.dataset.genuiOpen);
+    // Every open button: the main one opens the current version; a history button
+    // opens that version with the figures it was first shown with.
+    const btns = [...document.querySelectorAll('[data-genui-open]')];
+    const open = (b) => window.GenUI?.open(b.dataset.genuiOpen, b.dataset.genuiSnapshot ? { snapshot: b.dataset.genuiSnapshot } : {});
     const ready = () => {
         if (!window.GenUI) return false;
-        btn.disabled = false;
-        btn.addEventListener('click', open);
-        if (new URLSearchParams(location.search).get('open') === '1') open();
+        btns.forEach((b) => { b.disabled = false; b.addEventListener('click', () => open(b)); });
+        if (new URLSearchParams(location.search).get('open') === '1') open(btns[0]);
         return true;
     };
     if (!ready()) {
         let tries = 0;
-        const t = setInterval(() => { if (ready() || ++tries > 40) { clearInterval(t); if (!window.GenUI) btn.title = 'The report viewer is not available on this server yet.'; } }, 150);
+        const t = setInterval(() => { if (ready() || ++tries > 40) { clearInterval(t); if (!window.GenUI) btns.forEach((b) => { b.title = 'The report viewer is not available on this server yet.'; }); } }, 150);
     }
 })();
 </script>

@@ -11,6 +11,7 @@ use App\GenUI\Documents\DocumentService;
 use App\GenUI\Publishing\ExportService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GenUI\BindingRowsRequest;
+use App\Http\Requests\GenUI\RenderDocumentRequest;
 use App\Http\Requests\GenUI\ResolveBindingsRequest;
 use App\Models\GenUI\Document;
 use App\Models\GenUI\Snapshot;
@@ -26,13 +27,28 @@ class DocumentDataController extends Controller
 {
     public function __construct(private DocumentService $docs, private BindingResolver $resolver) {}
 
-    public function render(Request $request, Document $document): JsonResponse
+    public function render(RenderDocumentRequest $request, Document $document): JsonResponse
     {
         $this->authorizeView($request, $document);
-        $version = $request->filled('version') ? max(1, (int) $request->query('version')) : null;
+        $q = $request->validated();
+        $version = isset($q['version']) ? (int) $q['version'] : null;
         abort_if($version !== null && $version > $document->current_version, 404);
 
-        $payload = $this->docs->renderPayload($document, $request->user(), $version);
+        if (! empty($q['snapshot'])) {
+            // Reopen exactly as it was: the definition of that version with the figures saved then.
+            $snap = Snapshot::where('document_id', $document->id)->findOrFail($q['snapshot']);
+            abort_unless($this->docs->snapshotAccessible($snap, $request->user()), 403);
+            $payload = $this->docs->renderPayload($document, $request->user(), $snap->version, [], []);
+            $payload['data'] = (object) $snap->data;
+            $payload['live'] = false;
+            $payload['snapshot'] = $snap->id;
+            $payload['resolved_at'] = $snap->data_as_of->toAtomString();
+            $payload['data_as_of'] = $snap->data_as_of->toAtomString();
+            $payload['as_shown'] = true;
+        } else {
+            $payload = $this->docs->renderPayload($document, $request->user(), $version);
+            $this->docs->rememberShown($document, $request->user(), $payload);
+        }
         // Only formats this server can really produce, for this kind of document (§62).
         $payload['export_formats'] = array_values(array_keys(array_filter(app(Capabilities::class)->formats(),
             fn ($f, $k) => $f['available'] && in_array($document->kind, $f['kind'], true) && in_array($k, ExportService::FORMATS, true),

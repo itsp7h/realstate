@@ -28,6 +28,8 @@ return new class extends Migration
             $table->string('client_name', 80)->nullable();    // MCP client that created it
             $table->string('thumbnail_path', 255)->nullable();
             $table->timestamp('last_presented_at')->nullable();
+            // Reports are never erased from the app: "delete" archives them, restorable.
+            $table->timestamp('archived_at')->nullable();
             $table->timestamps();
             $table->index(['user_id', 'kind', 'status']);
         });

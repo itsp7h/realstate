@@ -6,6 +6,7 @@ use App\GenUI\Capabilities;
 use App\GenUI\Documents\DocumentService;
 use App\GenUI\Support\Audit;
 use App\Models\GenUI\Document;
+use App\Models\GenUI\Snapshot;
 use App\Models\GenUI\Export;
 use App\Models\User;
 use Illuminate\Support\Facades\Storage;
@@ -37,7 +38,7 @@ class ExportService
         private Audit $audit,
     ) {}
 
-    public function start(Document $doc, User $user, string $format, array $options = [], ?int $version = null): Export
+    public function start(Document $doc, User $user, string $format, array $options = [], ?int $version = null, ?Snapshot $snapshot = null): Export
     {
         if (! in_array($format, self::FORMATS, true)) {
             throw new ExportException('unsupported_format', "\"{$format}\" export is not available yet.");
@@ -68,6 +69,7 @@ class ExportService
         $version ??= $doc->current_version;
         $export = Export::create([
             'document_id' => $doc->id, 'user_id' => $user->id, 'version' => $version, 'format' => $format, 'language' => $options['language'] ?? null,
+            'snapshot_id' => $snapshot?->id,
             'options' => $options, 'status' => 'queued', 'stage' => 'Waiting to start',
             'expires_at' => now()->addDays((int) config('genui.storage.export_retention_days', 30)),
         ]);
@@ -109,10 +111,12 @@ class ExportService
                 return;
             }
 
-            $snapshot = $this->docs->snapshot($doc, $user, $export->version, 'export');
+            // A kept "as shown" copy is reused as is; otherwise today's figures are frozen now.
+            $snapshot = $export->snapshot_id ? Snapshot::find($export->snapshot_id) : null;
+            $snapshot ??= $this->docs->snapshot($doc, $user, $export->version, 'export');
             $export->update(['snapshot_id' => $snapshot->id, 'progress' => 35, 'stage' => 'Rendering']);
 
-            $payload = $this->docs->renderPayload($doc, $user, $export->version);
+            $payload = $this->docs->renderPayload($doc, $user, $export->version, [], []);
             $payload['data'] = $snapshot->data;
             $payload['data_as_of'] = $snapshot->data_as_of?->toAtomString();
             $payload['branding'] = $snapshot->branding;

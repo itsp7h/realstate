@@ -14,7 +14,8 @@
 
 @php
     $kinds = ['report' => ['Report', 'fa-file-lines'], 'deck' => ['Presentation', 'fa-person-chalkboard']];
-    $filtered = collect($filters)->except(['page', 'sort', 'dir'])->filter(fn ($v) => $v !== null && $v !== '' && $v !== false)->isNotEmpty();
+    $deletedView = ($filters['status'] ?? null) === 'deleted';
+    $filtered = collect($filters)->except(['page', 'sort', 'dir', 'status'])->filter(fn ($v) => $v !== null && $v !== '' && $v !== false)->isNotEmpty();
 @endphp
 
 <div class="table-card">
@@ -39,6 +40,13 @@
                     <option value="">Live and snapshot</option>
                     <option value="live" @selected(($filters['mode'] ?? '') === 'live')>Live</option>
                     <option value="snapshot" @selected(($filters['mode'] ?? '') === 'snapshot')>Snapshot</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="f-status">Show</label>
+                <select id="f-status" name="status" onchange="this.form.submit()">
+                    <option value="">In the library</option>
+                    <option value="deleted" @selected($deletedView)>Deleted ({{ $deletedCount }})</option>
                 </select>
             </div>
             <div class="filter-group">
@@ -69,7 +77,9 @@
     </form>
 
     @if($documents->isEmpty())
-        @if($filtered)
+        @if($deletedView && ! $filtered)
+        <div class="empty-state"><i class="fa-solid fa-trash-can"></i>Nothing deleted. A deleted report or presentation is kept here, with all its versions, and can be restored.</div>
+        @elseif($filtered)
         <div class="empty-state"><i class="fa-solid fa-filter"></i>Nothing matches these filters. Clear them to see everything.</div>
         @else
         <div class="empty-state">
@@ -87,7 +97,7 @@
                     <th>Type</th>
                     <th>Figures</th>
                     <th style="text-align:right;">Version</th>
-                    <th>Last changed</th>
+                    <th>{{ $deletedView ? 'Deleted' : 'Last changed' }}</th>
                     <th style="text-align:right;">Actions</th>
                 </tr>
             </thead>
@@ -103,8 +113,15 @@
                     <td data-label="Type"><span class="gxa-kind"><i class="fa-solid {{ $kinds[$doc->kind][1] ?? 'fa-file' }}"></i>{{ $kinds[$doc->kind][0] ?? ucfirst($doc->kind) }}</span></td>
                     <td data-label="Figures"><span class="gxa-live {{ $doc->mode === 'live' ? 'is-live' : '' }}">{{ $doc->mode === 'live' ? 'Live' : 'Snapshot' }}</span></td>
                     <td data-label="Version" class="gxa-num" style="text-align:right;">v{{ $doc->current_version }}</td>
-                    <td data-label="Last changed" style="font-size:12.5px;color:var(--text-muted);white-space:nowrap;" title="{{ $doc->updated_at?->format('d M Y H:i') }}">{{ $doc->updated_at?->diffForHumans() }}</td>
+                    @php $when = $deletedView ? ($doc->archived_at ?? $doc->updated_at) : $doc->updated_at; @endphp
+                    <td data-label="{{ $deletedView ? 'Deleted' : 'Last changed' }}" style="font-size:12.5px;color:var(--text-muted);white-space:nowrap;" title="{{ $when?->format('d M Y H:i') }}">{{ $when?->diffForHumans() }}</td>
                     <td data-label="Actions" onclick="event.stopPropagation()">
+                        @if($deletedView)
+                        @include('partials.row-actions', ['label' => 'Actions for '.($doc->title ?: 'this document'), 'items' => [
+                            ['label' => 'Restore to the library', 'icon' => 'fa-rotate-left', 'action' => route('genui.library.restore', $doc), 'method' => 'POST'],
+                            ['label' => $doc->kind === 'deck' ? 'Open presentation' : 'Open report', 'icon' => 'fa-up-right-from-square', 'url' => route('genui.library.show', $doc).'?open=1'],
+                        ]])
+                        @else
                         @include('partials.row-actions', ['label' => 'Actions for '.($doc->title ?: 'this document'), 'items' => [
                             ['label' => $doc->kind === 'deck' ? 'Open presentation' : 'Open report', 'icon' => 'fa-up-right-from-square', 'url' => route('genui.library.show', $doc).'?open=1'],
                             ['label' => $doc->is_favorite ? 'Remove from favourites' : 'Add to favourites', 'icon' => 'fa-star', 'action' => route('genui.library.favorite', $doc), 'method' => 'POST'],
@@ -112,9 +129,10 @@
                             ...(auth()->user()->canDelete() ? [
                                 ['sep' => true],
                                 ['label' => 'Delete', 'icon' => 'fa-trash-can', 'tone' => 'danger', 'action' => route('genui.library.destroy', $doc), 'method' => 'DELETE',
-                                 'confirm' => 'Delete "'.($doc->title ?: 'Untitled').'" and its versions and downloads? This cannot be undone.'],
+                                 'confirm' => 'Move "'.($doc->title ?: 'Untitled').'" to Deleted? It is kept with all its versions and can be restored.'],
                             ] : []),
                         ]])
+                        @endif
                     </td>
                 </tr>
                 @endforeach

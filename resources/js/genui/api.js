@@ -23,7 +23,7 @@ export const routes = {
     poll: (id) => `/genui/displays/${id}/poll`,
     ack: (id) => `/genui/displays/${id}/ack`,
     close: (id) => `/genui/displays/${id}/close`,
-    render: (doc, version) => `/genui/documents/${doc}/render${version ? `?version=${version}` : ''}`,
+    render: (doc, version, snapshot) => `/genui/documents/${doc}/render${snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : (version ? `?version=${version}` : '')}`,
     resolve: (doc) => `/genui/documents/${doc}/resolve`,
     exports: (doc) => `/genui/documents/${doc}/exports`,
     exportStatus: (id) => `/genui/exports/${id}`,

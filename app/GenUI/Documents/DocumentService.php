@@ -185,12 +185,53 @@ class DocumentService
 
     private function pruneVersions(Document $doc): void
     {
-        $keep = (int) config('genui.limits.max_versions_kept', 200);
+        // 0 (the default) keeps every version: a report can always be brought back as it was.
+        $keep = (int) config('genui.limits.max_versions_kept', 0);
+        if ($keep <= 0) {
+            return;
+        }
         $cut = $doc->current_version - $keep;
         if ($cut > 1) {
             // Version 1 is kept as the origin of the document.
             DocumentVersion::where('document_id', $doc->id)->where('version', '>', 1)->where('version', '<=', $cut)->delete();
         }
+    }
+
+    /** "Delete" for people and assistants: the report leaves the library but is kept, restorable. */
+    public function archive(Document $doc): void
+    {
+        $doc->forceFill(['status' => 'archived', 'archived_at' => now()])->save();
+    }
+
+    public function unarchive(Document $doc): void
+    {
+        $doc->forceFill(['status' => 'saved', 'archived_at' => null])->save();
+    }
+
+    /**
+     * The figures as they were the first time this version was shown, kept with
+     * the report (pruning only removes export snapshots) so it can be reopened
+     * exactly as it was. Taken once per version, on its first render, from the
+     * very figures that render showed (no second query).
+     */
+    public function rememberShown(Document $doc, User $user, array $payload): ?Snapshot
+    {
+        $version = (int) $payload['version'];
+        if ($doc->user_id !== $user->id || Snapshot::where('document_id', $doc->id)->where('version', $version)->where('reason', 'shown')->exists()) {
+            return null;
+        }
+        $data = json_decode(json_encode($payload['data'], JSON_UNESCAPED_UNICODE), true) ?: [];
+
+        return Snapshot::create([
+            'document_id' => $doc->id,
+            'version' => $version,
+            'data' => $data,
+            'data_hash' => hash('sha256', (string) json_encode($data, JSON_UNESCAPED_UNICODE)),
+            'data_as_of' => $payload['resolved_at'] ?? now(),
+            'branding' => $payload['branding'] ?? null,
+            'created_by' => $user->id,
+            'reason' => 'shown',
+        ]);
     }
 
     public function definition(Document $doc, ?int $version = null): array

@@ -41,6 +41,10 @@
   at most 2 assistant calls wait for a browser at once; 1,000 documents per person.
 - `genui:prune` (daily, 03:30) removes expired exports, the snapshots only they used, stale screens,
   undelivered events and activity older than 180 days. Expired downloads answer 410.
+- Reports are never erased by Delete, from the web or the assistant: they move to Deleted (audited
+  `library.delete`, restorable, `library.restore`). Every version is kept (`max_versions_kept` = 0), and the
+  "as shown" snapshots are never pruned. A snapshot opens only for its own document and for people who can
+  view that document; anyone else gets 404.
 - "Presentations off" and disabled component categories are enforced when a definition is validated, not just
   hidden from discovery.
 - The development playground (`/ai-reports/playground`) is admin-only and answers 404 unless
