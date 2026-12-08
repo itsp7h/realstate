@@ -18,7 +18,7 @@ Persistent checklist (§2). `[x]` done and verified · `[~]` partial · `[ ]` no
 - [~] M12 Narration — scripts, SRT/VTT, transcript, sync manifest with *estimated* timing; **no TTS audio** (no engine installed)
 - [~] M13 Package ZIP done (slides PDF + PPTX when the engine is present, notes, scripts, subtitles, metadata, README); publishing centre UI is the document page's Downloads list; video not enabled
 - [x] M14 Security — owner-only everywhere (404), CSV-injection guard, PDF renderer network-blocked, token hashing; independent review done and its findings fixed (see below)
-- [~] M15 E2E + visual QA — scratch-environment screenshots of reports, decks, PDFs and pages; delivery report pending
+- [x] M15 E2E + visual QA + delivery — [DELIVERY_REPORT.md](DELIVERY_REPORT.md); synthetic examples in `examples/`, playground screenshots in `screenshots/`. Not covered: an external client against a deployed server, PowerPoint/Impress, audio
 
 ## PowerPoint export (M11)
 - **How:** `resources/genui-node/render-pptx.mjs` loads the deck in the same sandboxed print page as the PDF

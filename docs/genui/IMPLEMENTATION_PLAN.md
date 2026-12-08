@@ -12,7 +12,7 @@ existing suite green (baseline 1123 passing).
 | M4 | Display sessions (polling transport, ack lifecycle, live epochs) | §9, §28 | Session/authorization tests |
 | M5 | GenUI MCP server + tools | §8, §64 | Protocol-level tests over real HTTP JSON-RPC |
 | M6 | Renderer: modal, toolbar, layout engine, component library, ECharts, motion, interactions, RTL | §10–§16 | Browser screenshots light/dark/mobile/RTL |
-| M7 | Print composition + Chromium PDF + A4 preview (pdf.js) | §18–§20 | PDF dimension/page/text tests + page images inspected |
+| M7 | Print composition + Chromium PDF + A4 print-width preview | §18–§20 | PDF dimension/page/text tests + page images inspected |
 | M8 | Library UI, settings/admin, tokens UI, playground | §26, §27, §30 | Feature tests + screenshots |
 | M9 | UPD + slide composition + layout validator + slide components | §42–§48 | Validator tests, overflow diagnostics |
 | M10 | Presentation studio + player + remote control | §49, §50, §52 | Browser tests, screenshots |

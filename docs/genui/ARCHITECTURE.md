@@ -15,7 +15,7 @@ This document is the contract between the layers. It is kept current as the code
 | D5 | **Per-user GenUI access tokens** for a new MCP server `POST /mcp/genui`. | The existing server uses one shared token and has no identity; display targeting and data permissions need a user. Existing server untouched. |
 | D6 | **One persistence model for reports and decks** (`genui_documents` + versions + snapshots + exports). | Shared versioning, snapshots, provenance, authorization and export history (§42). |
 | D7 | **Headless Chromium for PDF** via a Node script with `playwright-core`; renders a *self-contained* HTML file (no network). | Native CSS paged media (margin boxes, repeated `thead`, `break-inside`), selectable text, vector SVG, Arabic shaping. DomPDF cannot do these. |
-| D8 | **PptxGenJS** (Node) for PPTX, post-processed with JSZip for narration timing. | Native editable text/shapes/tables/charts + speaker notes + media. OOXML timing/auto-advance is injected because PptxGenJS does not emit it. |
+| D8 | **PptxGenJS** (Node) for PPTX, driven by the layout Chromium computed for the same slide, post-processed with JSZip (one `<a:pPr>` per paragraph). | Native editable text/shapes/tables/charts + speaker notes, and the PPTX matches the studio because the browser did the layout. Narrated PPTX (embedded audio + timing) waits for a TTS engine. |
 | D9 | **Pluggable TTS** (`TtsProvider`), default Piper (local, MIT) if installed; `NullTtsProvider` otherwise. FFmpeg for audio processing. | §56: self-hosted first; core must work without TTS. |
 | D10 | **No internal LLM.** The connected AI writes narratives, notes and scripts; GenUI tools hand it a structured brief (verified facts + word budgets) and accept its text back. | §25/§69: the engine must not require paid AI. Prevents fabricated prose from a template engine. |
 
@@ -24,26 +24,32 @@ This document is the contract between the layers. It is kept current as the code
 ```
 app/GenUI/
   Schema/        A tiny schema DSL → validates AND emits JSON Schema for discovery (one source of truth)
-  Components/    ComponentRegistry + specs (report + slide primitives)                 [F]
-  Definition/    URD + UPD normalizers, validators, limits, patch engine               [C][D]
-  Data/          DatasetRegistry, Dataset contract, DataFrame, BindingResolver,
-                 TransformEngine (decimal-safe), provenance                           [B]
-  Adapters/RealEstate/   domain datasets reusing app/Services (kept separate)
-  Documents/     DocumentService: create/update/patch/version/snapshot/save/duplicate [K]
-  Display/       DisplaySessionService, PollingTransport, event + ack lifecycle       [G][L]
-  Publishing/    PrintDocumentBuilder, PdfRenderer (Chromium), ExportService          [I][J]
-  Presentation/  SlideLayoutValidator, NotesService, NarrationService, Sync manifest,
-                 Subtitles, PptxExporter, PackageBuilder, Video (optional)             [N–W]
-  Tts/           TtsProvider interface, PiperProvider, NullProvider, AudioProcessor   [T]
-  Jobs/          JobRunner + export/narration jobs
-  Security/      Guards (urls, sizes, depth), access tokens, audit                    [M]
-app/Mcp/Servers/GenUIServer.php, app/Mcp/Tools/GenUI/*                                [A]
-app/Http/Controllers/GenUI/*, app/Http/Requests/GenUI/*
-app/Models/GenUI/*
-resources/js/genui/      runtime (display client), renderer, components, charts, motion,
-                         modal, print, studio, player
-resources/css/genui/     report canvas + slide canvas + chrome (tokens only in chrome)
-resources/genui-node/    pdf.mjs, pptx.mjs, frames.mjs (Node services, spawned by PHP)
+  Components/    ComponentRegistry, ComponentSpec, Props (report + slide components)
+  Definition/    Normalizer, DefinitionValidator (URD + UPD), Schemas, ValidationResult
+  Presentation/  DeckValidator, SlideLayoutValidator (frames, overlap, overflow budgets)
+  Data/          DatasetRegistry, Dataset contract, DataFrame, Column, BindingResolver,
+                 TransformEngine (decimal-safe, Decimal)
+  Adapters/RealEstate/   the 28 domain datasets, reusing app/Services (kept separate)
+  Documents/     DocumentService (create/update/version/snapshot/save/duplicate), PatchEngine
+  Display/       DisplayService: sessions, events, delivery + ack lifecycle, wait slots
+  Publishing/    ExportService, RunExportJob, PdfRenderer, PptxRenderer, DeckTextExporter
+                 (notes / scripts / subtitles / transcript), NarrationTiming, CsvExporter,
+                 PackageBuilder
+  Tts/           TtsProvider interface, PiperProvider, TtsManager (reports "none" when absent)
+  Playground/    Samples, SyntheticData (development playground)
+  Assets/        AssetRegistry (icons, images allowed in definitions)
+  Support/       Audit, Branding, Frontend (Vite entries), LiveEpochs
+  Capabilities.php  probes Node / Chromium / Playwright / PptxGenJS / FFmpeg / TTS (cached)
+app/Mcp/Servers/GenUIServer.php, app/Mcp/Tools/GenUI/*   (14 tools)
+app/Http/Controllers/GenUI/*, app/Http/Requests/GenUI/*, app/Http/Middleware/AuthenticateGenUIToken.php
+app/Models/GenUI/*, app/Console/Commands/PruneGenUI.php
+resources/js/genui/      runtime.js (display client), viewer.js (modal/drawer/full screen), render.js,
+                         components/*, deck.js + slides.js (studio, player), print.js, drill.js,
+                         format.js, playground.js
+resources/css/genui/     structure.css, charts.css, slides.css (app tokens only in the chrome)
+resources/genui-node/    print-page.mjs (sandboxed page), render-pdf.mjs, render-pptx.mjs,
+                         pptx-scene.mjs (reads the laid-out slide), pptx-map.mjs (PptxGenJS objects)
+resources/genui/samples/ playground sample definitions (4 reports, 4 decks)
 ```
 
 Domain-specific code lives only in `app/GenUI/Adapters/RealEstate`. Everything else is
@@ -182,22 +188,33 @@ role areas. Rate-limited per token. Tools are consolidated (§64 allows it) — 
 
 ## 7. Publishing
 
-`PrintDocumentBuilder` freezes a **snapshot** (definition + resolved data + data timestamp +
-branding), then renders `resources/views/genui/print.blade.php` into one self-contained HTML file
-(inlined CSS/JS/fonts, no external URLs). `resources/genui-node/pdf.mjs` opens it in Chromium with
-all network requests blocked, waits for `window.__GENUI_READY__`, and prints with CSS paged media.
-The A4 preview renders the *actual PDF* with pdf.js.
+`ExportService` freezes a **snapshot** (definition + resolved data + data timestamp + branding) and
+hands the payload to a renderer. `PdfRenderer` and `PptxRenderer` write a job file and spawn Node
+(`render-pdf.mjs` / `render-pptx.mjs`). Both open the same page through `print-page.mjs`: headless
+Chromium on a fake origin where every request is answered from the built assets on disk, so the
+page has no network, no cookies and no session and can only show the frozen payload. It waits for
+the renderer to report ready, then prints with CSS paged media (A4 reports; slide-sized pages for
+decks; a notes layout for speaker notes). Exports run after the response by default
+(`genui.jobs.driver`), at most 2 at a time server-wide. The viewer's A4 toggle is a print-width
+preview in the browser, not the PDF itself.
 
 ## 8. Presentation pipeline
 
 ```
 UPD ─▶ validate + resolve data ─▶ snapshot ─┬─▶ browser renderer (studio / player / display)
-                                            ├─▶ pdf.mjs   (slide-sized pages)
-                                            ├─▶ pptx.mjs  (PptxGenJS, native charts, notes, media)
-                                            ├─▶ notes exporter (txt / md / pdf / docx)
-                                            └─▶ narration: script → TtsProvider → ffmpeg → clips
-                                                  → sync manifest → SRT/VTT → narrated PPTX → ZIP
+                                            ├─▶ render-pdf.mjs   slides PDF, speaker-notes PDF
+                                            ├─▶ render-pptx.mjs  Chromium layout → PptxGenJS
+                                            │                    (native text, shapes, tables,
+                                            │                    charts, notes; pictures otherwise)
+                                            ├─▶ DeckTextExporter notes txt / md / docx,
+                                            │                    narration script, SRT / VTT,
+                                            │                    transcript, sync manifest
+                                            └─▶ PackageBuilder   ZIP of everything available + README
 ```
+
+Narration timing is *estimated* from script length and speaking pace (`NarrationTiming`). Audio
+(TTS → FFmpeg → clips → narrated PPTX / video) is designed behind `TtsProvider` but produces
+nothing until a voice engine is installed; capabilities say so rather than offering it.
 
 ## 9. Security summary
 

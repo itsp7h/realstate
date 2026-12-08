@@ -18,7 +18,7 @@
       { "id": "s", "type": "statement", "frame": { "x": 0.52, "y": 0.22, "w": 0.4, "h": 0.46 }, "props": { "text": "Occupancy is steady; the vacancy sits in two buildings.", "emphasis": ["two buildings"], "size": "m" } } ],
       "notes": "Pause on the number before explaining it.",
       "narration": { "en": { "script": "Most of our units are let. The vacancy that remains is concentrated in two buildings, which is where the leasing effort should go." } } },
-    { "id": "income", "title": "Income", "role": "content", "source": "Company records", "elements": [
+    { "id": "income", "title": "Income", "role": "content", "source": "Monthly profit and loss", "elements": [
       { "id": "h", "type": "text_block", "frame": { "x": 0.058, "y": 0.07, "w": 0.88, "h": 0.1 }, "props": { "text": "Income stayed above expenses every month", "size": "xl", "weight": "bold", "font": "display" } },
       { "id": "c", "type": "line_chart", "data_ref": "monthly", "frame": { "x": 0.058, "y": 0.22, "w": 0.884, "h": 0.64 }, "props": { "x": "month_label", "series": [{ "key": "income", "label": "Income" }, { "key": "expenses", "label": "Expenses" }] } } ],
       "notes": "Income is the dark line; the gap is our margin." },

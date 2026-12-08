@@ -2,7 +2,7 @@
 
 Endpoint: `POST /mcp/genui` (Streamable HTTP, JSON-RPC 2.0). Auth: `Authorization: Bearer genui_…`, a
 personal token tied to one application user. Every tool runs with exactly that user's role and data access.
-Rate limit: `genui.limits.mcp_requests_per_minute` (default 120/min per token).
+Rate limits: `genui.limits.mcp_requests_per_minute` (default 120/min per token), 600/min per address, and 20 failed logins per address per 10 minutes. Keys expire after 30, 90 or 365 days.
 
 All results are structured JSON with `ok`. Failures carry `error` (a stable code), `message`, field-level
 `errors[{path, code, message, hint}]` where relevant, and a `suggested_action`.
@@ -21,7 +21,7 @@ All results are structured JSON with `ok`. Failures carry `error` (a stable code
 | `genui_displays` | Connected displays, what each shows, recent user interactions; rename / set_default | `action` |
 | `genui_status` | Versions, where shown, delivery of recent events (with browser diagnostics), exports | `document_id` |
 | `genui_library` | list / get (optionally with data) / save / duplicate / history / restore / delete | `action`, … |
-| `genui_export` | start / status / list exports (`pdf`, `data_csv`) | `action`, `document_id`, `format` |
+| `genui_export` | start / status / list exports: `pdf`, `pptx`, `data_csv`, `speaker_notes_pdf/txt/md/docx`, `narration_script`, `subtitles_srt/vtt`, `transcript`, `package_zip` (only formats `genui_capabilities` reports available) | `action`, `document_id`, `format` |
 | `genui_slideshow` | Drive a deck like a presenter's remote: start / next / previous / goto / end / notes. Opens the deck on the display first if needed. Full screen needs a click in the tab; without one the player fills the window | `action`, `document_id`, `index` \| `slide_id`, `display` |
 
 ## Delivery states (never claim more than the state says)
@@ -34,4 +34,4 @@ started rendering) → `rendered` (in the DOM and painted) or `failed` (with `di
 4. write the definition (figures only via bindings) → `genui_validate` → 5. `genui_present` → report the delivery
 state → 6. follow-ups with `genui_update` operations / `genui_display_control`.
 
-Pending (later milestones): `genui_narration`, presentation export formats (PPTX, speaker notes, subtitles).
+Narration is part of the deck definition (`slides[].narration.{en,ar}`); its scripts and subtitles come out through `genui_export`. There is no separate narration tool, and no audio (no voice engine on this server).

@@ -1,9 +1,13 @@
 # TAKEONE GenUI — Security model
 
 ## Identity and authorisation
-- **MCP:** personal bearer tokens (`genui_access_tokens`, SHA-256 hashed; plain shown once; expiry
-  `genui.mcp.token_ttl_days`; revocable). The token resolves to one user; tools run as that user.
-  Failed authentication is audited (`mcp.auth_failed`).
+- **MCP:** personal bearer tokens (`genui_access_tokens`, SHA-256 hashed; plain shown once). Every token
+  expires (30 days, 90 days or a year). The owner can revoke it (`POST /ai-reports/connections/{id}/revoke`),
+  and so can an admin, who sees everyone's active connections. The token resolves to one user; tools run as that user.
+- **Brute force and floods:** 20 failed logins per address per 10 minutes, then 429 before any token lookup;
+  one `mcp.auth_failed` audit row per address per window; 600 requests/min per address ahead of authentication
+  and 120/min per token after it. These limits key on `request()->ip()`, so they are only as good as the proxy
+  trust setting (see the end of this file).
 - **Access gate:** `EnsureGenUIAccess` / `AuthenticateGenUIToken` require the feature enabled and the user's role in
   the `allowed_roles` setting.
 - **Datasets** declare an area (`portfolio`, `accounting`, `reports`, `maintenance`, `admin`, `any`) mapped to the
@@ -31,6 +35,16 @@
 - CSV cells starting with `= + - @ \t \r` (non-numeric) are prefixed with `'` to prevent formula injection.
 - Downloads: `Content-Disposition: attachment` (inline only for PDF preview), `nosniff`, `no-store`; files
   expire after `genui.storage.export_retention_days`.
+
+## Resource limits
+- At most 2 Chromium exports run at once server-wide (429 "server busy" beyond that) and a per-user job limit;
+  at most 2 assistant calls wait for a browser at once; 1,000 documents per person.
+- `genui:prune` (daily, 03:30) removes expired exports, the snapshots only they used, stale screens,
+  undelivered events and activity older than 180 days. Expired downloads answer 410.
+- "Presentations off" and disabled component categories are enforced when a definition is validated, not just
+  hidden from discovery.
+- The development playground (`/ai-reports/playground`) is admin-only and answers 404 unless
+  `GENUI_PLAYGROUND=true`. It never reads company records: previews use invented figures with the real columns.
 
 ## Audit
 `genui_activity` records MCP calls (tool, outcome, duration, document), display registration and render
