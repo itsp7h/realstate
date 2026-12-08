@@ -20,6 +20,7 @@ class PackageBuilder
     public function __construct(
         private Capabilities $capabilities,
         private PdfRenderer $pdf,
+        private PptxRenderer $pptx,
         private DeckTextExporter $text,
         private CsvExporter $csv,
         private DatasetRegistry $datasets,
@@ -69,6 +70,18 @@ class PackageBuilder
             }
         } else {
             $skipped['pdf'] = $this->capabilities->formats()['pdf']['reason'] ?? 'not available';
+        }
+
+        if ($isDeck) {
+            if ($this->capabilities->available('pptx')) {
+                $add("presentation/{$root}.pptx", function () use ($payload, $work) {
+                    $this->pptx->render($payload, "{$work}/main.pptx");
+
+                    return "{$work}/main.pptx";
+                }, 'pptx');
+            } else {
+                $skipped['pptx'] = $this->capabilities->formats()['pptx']['reason'] ?? 'not available';
+            }
         }
 
         $languages = [];
@@ -178,7 +191,14 @@ class PackageBuilder
         $lines[] = '';
         $lines[] = 'How to use';
         $lines[] = '----------';
+        $hasPptx = preg_grep('/\.pptx$/', $paths) !== [];
         if ($isDeck) {
+            if ($hasPptx) {
+                $lines[] = '- The PowerPoint file is editable: text, boxes, lines, tables and most charts are';
+                $lines[] = '  PowerPoint objects (chart figures can be edited in PowerPoint\'s data sheet). Gauges,';
+                $lines[] = '  icons, maps and decorative lines are pictures. It uses the '.(($info['presentation_language'] ?? 'en') === 'ar' ? 'IBM Plex Sans Arabic' : 'Poppins');
+                $lines[] = '  typeface; install it, or PowerPoint substitutes a similar font. Slide transitions are not included.';
+            }
             $lines[] = '- The slides PDF opens in any PDF reader; use its full-screen mode to present.';
             $lines[] = '- Speaker notes: the Word document opens in Word, LibreOffice or Google Docs.';
             if ($info['narration_languages']) {
@@ -201,7 +221,9 @@ class PackageBuilder
             }
         }
         $lines[] = '';
-        $lines[] = 'Known limitations: there is no PowerPoint file, narration audio or video in this package.';
+        $lines[] = $isDeck && $hasPptx
+            ? 'Known limitations: there is no narration audio or video in this package.'
+            : 'Known limitations: there is no '.($isDeck ? 'PowerPoint file, ' : '').'narration audio or video in this package.';
 
         file_put_contents("{$work}/README.txt", implode("\r\n", $lines)."\r\n");
 

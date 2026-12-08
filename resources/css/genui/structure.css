@@ -1120,5 +1120,6 @@
 /* ── print ───────────────────────────────────────────────────────────── */
 @media print {
     :is(.gx-timeline-scroll, .gx-org, .gx-cmx-scroll) { overflow: visible; }
-    .gx-timeline.is-horizontal { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); row-gap: var(--sp-4); }
+    /* Reports only: on A4 a long rail wraps into rows. Slides keep their single row. */
+    .gx-print-doc .gx-timeline.is-horizontal { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); row-gap: var(--sp-4); }
 }

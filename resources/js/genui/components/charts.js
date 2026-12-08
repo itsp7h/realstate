@@ -1198,6 +1198,8 @@ function mount(el, option, rebuild, ctx, comp, built) {
     ctx.onMount(() => {
         const chart = echarts.init(el, null, { renderer: 'svg' });
         chart.setOption(scaleOption(option, ctx.fontScale));
+        // Print pages only: the PPTX exporter reads the resolved option to rebuild the chart natively.
+        if (ctx.print) (window.__GENUI_CHARTS__ ||= new WeakMap()).set(el, () => chart.getOption());
         const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => chart.resize()) : null;
         ro?.observe(el);
         const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(() => {

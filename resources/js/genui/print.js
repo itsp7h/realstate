@@ -68,7 +68,8 @@ async function printDeck(payload, def, layout) {
     const slides = (def.slides || []).map((s, i) => ({ s, i })).filter((x) => !x.s.hidden);
     // Slides run edge to edge; set only for this job so report printing keeps its margins.
     if (layout === 'slides') document.head.append(h('style', {}, `@page { size: ${(7.5 * W / H).toFixed(3)}in 7.5in; margin: 0; }`));
-    const root = h('main', { class: ['gx-print-deck', `is-${layout}`] });
+    // lang/dir on the root so Arabic decks print (and export) in the Arabic typeface, right to left.
+    const root = h('main', { class: ['gx-print-deck', `is-${layout}`], lang: ctx.locale, dir: ctx.dir });
     for (const { s, i } of slides) {
         const el = renderSlide(s, ctx, { index: i, total: def.slides.length });
         const frame = h('div', { class: 'gx-print-slide', style: { '--gx-w': W, '--gx-h': H } }, el);

@@ -43,7 +43,8 @@ class Capabilities
     {
         $p = $this->probe();
         $pdf = $p['chromium'] !== null && $p['playwright'];
-        $pptx = $p['pptxgenjs'];
+        // PPTX lays slides out in the same headless browser as PDF, then rebuilds them with PptxGenJS.
+        $pptx = $p['pptxgenjs'] && $pdf;
         $audio = $p['ffmpeg'] !== null && $p['tts'] !== [] && $this->settings->get('narration_enabled', true);
         $why = fn (bool $ok, string $reason) => $ok ? [] : ['reason' => $reason];
 
@@ -51,7 +52,7 @@ class Capabilities
             'print_preview' => ['available' => $pdf, 'kind' => ['report', 'deck']] + $why($pdf, 'PDF engine (headless Chromium) is not installed'),
             'pdf' => ['available' => $pdf, 'kind' => ['report', 'deck']] + $why($pdf, 'PDF engine (headless Chromium) is not installed'),
             'data_csv' => ['available' => true, 'kind' => ['report', 'deck']],
-            'pptx' => ['available' => $pptx, 'kind' => ['deck']] + $why($pptx, 'PptxGenJS is not installed (npm)'),
+            'pptx' => ['available' => $pptx, 'kind' => ['deck']] + $why($pptx, $pdf ? 'PptxGenJS is not installed (npm)' : 'PDF engine (headless Chromium) is not installed'),
             'narrated_pptx' => ['available' => $pptx && $audio, 'kind' => ['deck']] + $why($pptx && $audio, 'needs PPTX + narration audio'),
             'speaker_notes_txt' => ['available' => true, 'kind' => ['deck']],
             'speaker_notes_md' => ['available' => true, 'kind' => ['deck']],

@@ -21,12 +21,13 @@ use Throwable;
  */
 class ExportService
 {
-    public const FORMATS = ['pdf', 'data_csv', 'speaker_notes_pdf', 'package_zip', ...DeckTextExporter::FORMATS];
+    public const FORMATS = ['pdf', 'pptx', 'data_csv', 'speaker_notes_pdf', 'package_zip', ...DeckTextExporter::FORMATS];
 
     public function __construct(
         private DocumentService $docs,
         private Capabilities $capabilities,
         private PdfRenderer $pdf,
+        private PptxRenderer $pptx,
         private CsvExporter $csv,
         private DeckTextExporter $text,
         private PackageBuilder $package,
@@ -112,6 +113,10 @@ class ExportService
             if ($export->format === 'package_zip') {
                 $file = $this->package->build($doc, $payload, $dir, $base, $export->options ?? []);
                 $metrics = $file['metrics'];
+            } elseif ($export->format === 'pptx') {
+                $path = "{$dir}/{$base}.pptx";
+                $metrics = $this->pptx->render($payload, $path);
+                $file = ['path' => $path, 'filename' => "{$base}.pptx", 'mime' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation'];
             } elseif (in_array($export->format, ['pdf', 'speaker_notes_pdf'], true)) {
                 $notes = $export->format === 'speaker_notes_pdf';
                 $name = $notes ? "{$base}-speaker-notes.pdf" : "{$base}.pdf";
