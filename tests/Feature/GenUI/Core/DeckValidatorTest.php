@@ -22,7 +22,7 @@ class DeckValidatorTest extends TestCase
         $this->validator = $this->app->make(DeckValidator::class);
     }
 
-    public static function deck(array $slides = null): array
+    public static function deck(?array $slides = null): array
     {
         return [
             'schema_version' => '1.0',

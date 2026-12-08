@@ -10,6 +10,10 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function (): void {
+            // TAKEONE GenUI: display sessions, rendering, exports, library.
+            \Illuminate\Support\Facades\Route::middleware('web')->group(base_path('routes/genui.php'));
+        },
     )
     ->withSchedule(function (Schedule $schedule): void {
         $schedule->command('invoices:send-overdue-reminders')->dailyAt('08:00');
@@ -28,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureUserHasRole::class,
+            'genui' => \App\Http\Middleware\EnsureGenUIAccess::class,
         ]);
 
         // Appended to the WEB GROUP, not the global stack, and the difference

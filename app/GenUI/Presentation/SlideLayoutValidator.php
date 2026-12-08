@@ -108,7 +108,7 @@ class SlideLayoutValidator
             // Minimum useful size from the component spec.
             $spec = $this->components->get($type);
             $min = $spec?->layout['min_frame'] ?? null;
-            if ($min && ($f['w'] + 0.0001 < $min['w'] || $f['h'] + 0.0001 < $min['h'])) {
+            if ($min && ($min['w'] > $f['w'] + 0.0001 || $min['h'] > $f['h'] + 0.0001)) {
                 $errors->add("{$p}.frame", 'too_small', sprintf('%s needs at least %.0f%% × %.0f%% of the slide', $type, $min['w'] * 100, $min['h'] * 100),
                     'Enlarge the frame or use a simpler component.');
             }

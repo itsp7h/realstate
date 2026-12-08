@@ -3,8 +3,8 @@
 namespace App\GenUI;
 
 use App\Models\GenUI\Setting;
+use App\Models\User;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Admin-editable GenUI settings layered over config/genui.php. A setting
@@ -71,10 +71,9 @@ class Settings
         }
         $stored = [];
         try {
-            if (Schema::hasTable('genui_settings')) {
-                $stored = Cache::remember('genui.settings', 60, fn () => Setting::query()->pluck('value', 'key')->all());
-            }
+            $stored = Cache::remember('genui.settings', 60, fn () => Setting::query()->pluck('value', 'key')->all());
         } catch (\Throwable) {
+            // Table not migrated yet: run on defaults.
             $stored = [];
         }
 
@@ -112,7 +111,7 @@ class Settings
         ]);
     }
 
-    public function userMayUse(?\App\Models\User $user): bool
+    public function userMayUse(?User $user): bool
     {
         return $user !== null && $this->get('enabled') && in_array($user->role, (array) $this->get('allowed_roles'), true);
     }

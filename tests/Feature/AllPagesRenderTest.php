@@ -22,6 +22,7 @@ class AllPagesRenderTest extends TestCase
     /** Routes that are not pages, or that need a payload to reach. */
     private const SKIP = [
         'login', 'logout', 'login.preview.1a', 'login.preview.1b',
+        'genui.displays.index', // JSON endpoint for the GenUI runtime, not a page
     ];
 
     private function pageRoutes(): array
