@@ -1,9 +1,12 @@
 <?php
 
 use App\Http\Controllers\GenUI\AssetController;
+use App\Http\Controllers\GenUI\ConnectionsController;
 use App\Http\Controllers\GenUI\DisplayController;
 use App\Http\Controllers\GenUI\DocumentDataController;
 use App\Http\Controllers\GenUI\ExportController;
+use App\Http\Controllers\GenUI\LibraryController;
+use App\Http\Controllers\GenUI\SettingsController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -40,4 +43,26 @@ Route::middleware(['auth', 'genui', 'throttle:genui-web'])->prefix('genui')->nam
 
     // Authorised images (never remote URLs).
     Route::get('/assets/{ref}', [AssetController::class, 'show'])->where('ref', '[a-z_\-]+:\d+')->name('assets.show');
+});
+
+/*
+| "AI reports" pages: the library of what an assistant made, connections
+| (MCP tokens + browser displays), and admin settings. Settings sit outside
+| the "genui" gate so an admin can switch the feature on.
+*/
+Route::middleware(['auth', 'genui'])->prefix('ai-reports')->name('genui.')->where(['document' => '[0-9a-z]{26}'])->group(function () {
+    Route::get('/', [LibraryController::class, 'index'])->name('library.index');
+    Route::get('/connections', [ConnectionsController::class, 'index'])->name('connections.index');
+    Route::post('/connections', [ConnectionsController::class, 'store'])->name('connections.store');
+    Route::delete('/connections/{token}', [ConnectionsController::class, 'destroy'])->whereNumber('token')->name('connections.destroy');
+    Route::get('/displays', [ConnectionsController::class, 'displays'])->name('connections.displays');
+    Route::get('/{document}', [LibraryController::class, 'show'])->name('library.show');
+    Route::post('/{document}/duplicate', [LibraryController::class, 'duplicate'])->name('library.duplicate');
+    Route::post('/{document}/favorite', [LibraryController::class, 'favorite'])->name('library.favorite');
+    Route::delete('/{document}', [LibraryController::class, 'destroy'])->name('library.destroy');
+});
+
+Route::middleware(['auth', 'role:admin'])->prefix('ai-reports/settings')->name('genui.settings.')->group(function () {
+    Route::get('/', [SettingsController::class, 'edit'])->name('edit');
+    Route::put('/', [SettingsController::class, 'update'])->name('update');
 });

@@ -57,7 +57,7 @@ class ExportService
 
         $version ??= $doc->current_version;
         $export = Export::create([
-            'document_id' => $doc->id, 'user_id' => $user->id, 'version' => $version, 'format' => $format,
+            'document_id' => $doc->id, 'user_id' => $user->id, 'version' => $version, 'format' => $format, 'language' => $options['language'] ?? null,
             'options' => $options, 'status' => 'queued', 'stage' => 'Waiting to start',
             'expires_at' => now()->addDays((int) config('genui.storage.export_retention_days', 30)),
         ]);

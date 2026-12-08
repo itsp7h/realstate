@@ -39,7 +39,17 @@ class Frontend
         return new HtmlString('<meta name="genui-enabled" content="1">'."\n    ".Vite::withEntryPoints([self::ENTRY])->toHtml());
     }
 
-    private function tablesReady(): bool
+    /**
+     * Whether the "AI reports" pages can be shown to this user: the tables
+     * exist and they may use GenUI, or they are an admin (who must be able
+     * to reach the settings that switch it on).
+     */
+    public function navVisible(?User $user): bool
+    {
+        return $user !== null && $this->tablesReady() && ($this->settings->userMayUse($user) || $user->isAdmin());
+    }
+
+    public function tablesReady(): bool
     {
         return Cache::remember('genui.tables_ready', 600, function () {
             try {

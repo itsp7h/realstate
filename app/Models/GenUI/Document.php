@@ -70,4 +70,34 @@ class Document extends Model
     {
         return $query->where('user_id', $user->id);
     }
+
+    public const SORTS = ['updated' => 'updated_at', 'created' => 'created_at', 'title' => 'title', 'presented' => 'last_presented_at'];
+
+    /**
+     * Library filters, applied in the query (search, kind, mode, favourites)
+     * with a whitelisted sort. Archived documents are never listed.
+     *
+     * @param  array{search?:string, kind?:string, mode?:string, favorite?:bool, sort?:string, dir?:string}  $f
+     */
+    public function scopeLibrary($query, array $f)
+    {
+        $query->where('status', '!=', 'archived');
+        if (($f['search'] ?? '') !== '') {
+            $term = '%'.$f['search'].'%';   // bound as a parameter; a typed % only widens the user's own search
+            $query->where(fn ($q) => $q->where('title', 'like', $term)->orWhere('description', 'like', $term));
+        }
+        if (! empty($f['kind'])) {
+            $query->where('kind', $f['kind']);
+        }
+        if (! empty($f['mode'])) {
+            $query->where('mode', $f['mode']);
+        }
+        if (! empty($f['favorite'])) {
+            $query->where('is_favorite', true);
+        }
+        $column = self::SORTS[$f['sort'] ?? 'updated'] ?? 'updated_at';
+        $dir = ($f['dir'] ?? ($column === 'title' ? 'asc' : 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        return $query->orderBy($column, $dir)->orderBy('id');
+    }
 }
