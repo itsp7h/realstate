@@ -68,6 +68,11 @@ class SlideLayoutValidator
             }
             $words += $this->visibleWords($el);
 
+            // A connector is drawn between its endpoints' frames; it has none of its own.
+            if ($type === 'connector') {
+                continue;
+            }
+
             if ($grid) {
                 if (! isset($el['area']) && ! isset($el['frame'])) {
                     $errors->add($p, 'placement', 'on a grid slide every element needs "area" (or a "frame")');

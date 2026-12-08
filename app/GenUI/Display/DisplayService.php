@@ -232,7 +232,9 @@ class DisplayService
      */
     public function awaitOutcome(DisplayEvent $event, ?float $seconds = null): DisplayEvent
     {
-        $seconds ??= (float) config('genui.display.ack_wait_seconds', 6);
+        // Callers may ask for a shorter wait for quick commands, never a longer one than configured.
+        $configured = (float) config('genui.display.ack_wait_seconds', 6);
+        $seconds = $seconds === null ? $configured : min($seconds, $configured);
         $deadline = microtime(true) + $seconds;
         while (microtime(true) < $deadline) {
             $event->refresh();

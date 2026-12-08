@@ -84,6 +84,18 @@ class DeckValidatorTest extends TestCase
         $this->assertSame('unknown_element', $codes['slides[0].elements[1].props.to']);
     }
 
+    public function test_connectors_need_no_frame_of_their_own(): void
+    {
+        $deck = self::deck([['id' => 's1', 'elements' => [
+            ['id' => 'a', 'type' => 'shape', 'frame' => ['x' => 0.1, 'y' => 0.4, 'w' => 0.2, 'h' => 0.2], 'props' => ['shape' => 'rounded', 'label' => 'Logged']],
+            ['id' => 'b', 'type' => 'shape', 'frame' => ['x' => 0.6, 'y' => 0.4, 'w' => 0.2, 'h' => 0.2], 'props' => ['shape' => 'triangle', 'label' => 'Closed']],
+            ['id' => 'k', 'type' => 'connector', 'props' => ['from' => 'a', 'to' => 'b', 'route' => 'elbow']],
+        ]]]);
+        $r = $this->validator->validateDeck($deck);
+
+        $this->assertTrue($r->valid(), json_encode($r->errors->all()));
+    }
+
     public function test_deck_documents_support_slide_patch_operations(): void
     {
         $user = User::factory()->admin()->create();

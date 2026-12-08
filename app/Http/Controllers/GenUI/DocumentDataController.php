@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\GenUI;
 
+use App\GenUI\Capabilities;
 use App\GenUI\Data\BindingResolver;
 use App\GenUI\Data\Column;
 use App\GenUI\Data\DataFrame;
 use App\GenUI\Data\Decimal;
 use App\GenUI\Documents\DocumentService;
+use App\GenUI\Publishing\ExportService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GenUI\BindingRowsRequest;
 use App\Http\Requests\GenUI\ResolveBindingsRequest;
@@ -30,7 +32,13 @@ class DocumentDataController extends Controller
         $version = $request->filled('version') ? max(1, (int) $request->query('version')) : null;
         abort_if($version !== null && $version > $document->current_version, 404);
 
-        return response()->json($this->docs->renderPayload($document, $request->user(), $version))->header('Cache-Control', 'no-store');
+        $payload = $this->docs->renderPayload($document, $request->user(), $version);
+        // Only formats this server can really produce, for this kind of document (§62).
+        $payload['export_formats'] = array_values(array_keys(array_filter(app(Capabilities::class)->formats(),
+            fn ($f, $k) => $f['available'] && in_array($document->kind, $f['kind'], true) && in_array($k, ExportService::FORMATS, true),
+            ARRAY_FILTER_USE_BOTH)));
+
+        return response()->json($payload)->header('Cache-Control', 'no-store');
     }
 
     public function resolve(ResolveBindingsRequest $request, Document $document): JsonResponse

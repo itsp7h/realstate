@@ -98,6 +98,14 @@
     @stack('styles')
 
     <link rel="stylesheet" href="{{ $css('css/app-mobile.css') }}">
+
+    {{-- TAKEONE GenUI display runtime: renders AI-generated reports in this tab.
+         Emits nothing unless enabled, migrated, built and allowed for this role. --}}
+    {{ app(\App\GenUI\Support\Frontend::class)->tags(auth()->user()) }}
+
+    {{-- TAKEONE GenUI display runtime: renders AI-generated reports in this tab.
+         Emits nothing unless enabled, migrated, built and allowed for this role. --}}
+    {{ app(\App\GenUI\Support\Frontend::class)->tags(auth()->user()) }}
 </head>
 @php
     /* ── Desktop shell nav model — DASHBOARD-SPEC.md §1 ───────────────────

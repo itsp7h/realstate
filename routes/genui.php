@@ -3,6 +3,7 @@
 use App\Http\Controllers\GenUI\AssetController;
 use App\Http\Controllers\GenUI\DisplayController;
 use App\Http\Controllers\GenUI\DocumentDataController;
+use App\Http\Controllers\GenUI\ExportController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -30,6 +31,12 @@ Route::middleware(['auth', 'genui', 'throttle:genui-web'])->prefix('genui')->nam
     Route::post('/documents/{document}/resolve', [DocumentDataController::class, 'resolve'])->name('documents.resolve');
     Route::get('/documents/{document}/bindings/{binding}/rows', [DocumentDataController::class, 'rows'])
         ->where('binding', '[A-Za-z][A-Za-z0-9_\-]{0,63}')->name('documents.rows');
+
+    // Exports (PDF, data) — owner-only.
+    Route::post('/documents/{document}/exports', [ExportController::class, 'store'])->name('exports.store');
+    Route::get('/documents/{document}/exports', [ExportController::class, 'index'])->name('exports.index');
+    Route::get('/exports/{export}', [ExportController::class, 'show'])->name('exports.show');
+    Route::get('/exports/{export}/download', [ExportController::class, 'download'])->name('exports.download');
 
     // Authorised images (never remote URLs).
     Route::get('/assets/{ref}', [AssetController::class, 'show'])->where('ref', '[a-z_\-]+:\d+')->name('assets.show');

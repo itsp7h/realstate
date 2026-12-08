@@ -1,0 +1,66 @@
+<?php
+
+namespace App\GenUI\Support;
+
+use App\GenUI\Settings;
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Vite;
+use Illuminate\Support\HtmlString;
+
+/**
+ * Decides whether the admin layout loads the GenUI display runtime, and
+ * emits its tags. Inert (empty output) until the feature is enabled, the
+ * user's role may use it, the tables are migrated and the built asset
+ * exists — so shipping the layout hook can never break a page.
+ */
+class Frontend
+{
+    public const ENTRY = 'resources/js/genui/runtime.js';
+
+    public function __construct(private Settings $settings) {}
+
+    public function enabledFor(?User $user): bool
+    {
+        return $user !== null
+            && config('genui.enabled')
+            && $this->settings->userMayUse($user)
+            && $this->tablesReady()
+            && $this->assetBuilt();
+    }
+
+    public function tags(?User $user): HtmlString
+    {
+        if (! $this->enabledFor($user)) {
+            return new HtmlString('');
+        }
+
+        return new HtmlString('<meta name="genui-enabled" content="1">'."\n    ".Vite::withEntryPoints([self::ENTRY])->toHtml());
+    }
+
+    private function tablesReady(): bool
+    {
+        return Cache::remember('genui.tables_ready', 600, function () {
+            try {
+                return Schema::hasTable('genui_displays') && Schema::hasTable('genui_display_events');
+            } catch (\Throwable) {
+                return false;
+            }
+        });
+    }
+
+    private function assetBuilt(): bool
+    {
+        if (Vite::isRunningHot()) {
+            return true;
+        }
+        $manifest = public_path('build/manifest.json');
+        if (! is_file($manifest)) {
+            return false;
+        }
+        $json = json_decode((string) file_get_contents($manifest), true);
+
+        return is_array($json) && isset($json[self::ENTRY]);
+    }
+}

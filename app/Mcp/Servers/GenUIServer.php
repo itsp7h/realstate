@@ -7,10 +7,12 @@ use App\Mcp\Tools\GenUI\ComponentSpecsTool;
 use App\Mcp\Tools\GenUI\DatasetsTool;
 use App\Mcp\Tools\GenUI\DisplayControlTool;
 use App\Mcp\Tools\GenUI\DisplaysTool;
+use App\Mcp\Tools\GenUI\ExportTool;
 use App\Mcp\Tools\GenUI\LibraryTool;
 use App\Mcp\Tools\GenUI\PresentTool;
 use App\Mcp\Tools\GenUI\QueryDataTool;
 use App\Mcp\Tools\GenUI\SchemaTool;
+use App\Mcp\Tools\GenUI\SlideshowTool;
 use App\Mcp\Tools\GenUI\StatusTool;
 use App\Mcp\Tools\GenUI\UpdateTool;
 use App\Mcp\Tools\GenUI\ValidateTool;
@@ -48,6 +50,8 @@ class GenUIServer extends Server
         DisplaysTool::class,
         StatusTool::class,
         LibraryTool::class,
+        ExportTool::class,
+        SlideshowTool::class,
     ];
 
     protected array $resources = [];
