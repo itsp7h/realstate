@@ -1223,9 +1223,11 @@ function mount(el, option, rebuild, ctx, comp, built) {
 
 function srTable(table) {
     if (!table?.rows?.length) return null;
-    return h('table', { class: 'gx-sr-only' },
+    // The wrapper is what is visually hidden: a <table> ignores height:1px, and a tall hidden
+    // table under the last chart of a report printed an empty extra page.
+    return h('div', { class: 'gx-sr-only' }, h('table', {},
         h('thead', {}, h('tr', {}, table.head.map((c) => h('th', { scope: 'col' }, c)))),
-        h('tbody', {}, table.rows.slice(0, 50).map((r) => h('tr', {}, r.map((c) => h('td', {}, c))))));
+        h('tbody', {}, table.rows.slice(0, 50).map((r) => h('tr', {}, r.map((c) => h('td', {}, c)))))));
 }
 
 function render(type) {

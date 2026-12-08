@@ -26,18 +26,20 @@ class Normalizer
             unset($def['title']);
         }
 
+        // The root is the implicit 12-track grid. Do not set "columns" on it: that means "children
+        // without a span share the row equally", which would make every unspanned component 1/12 wide.
         if (isset($def['components'])) {
             if (isset($def['layout'])) {
                 $errors->add('components', 'conflict', 'use either "layout" or the "components" shorthand, not both');
             } elseif (is_array($def['components'])) {
-                $def['layout'] = ['type' => 'grid', 'id' => 'root', 'columns' => 12, 'children' => $def['components']];
+                $def['layout'] = ['type' => 'grid', 'id' => 'root', 'children' => $def['components']];
             }
             unset($def['components']);
         }
 
         if (isset($def['layout']) && is_array($def['layout'])) {
             if (array_is_list($def['layout'])) {
-                $def['layout'] = ['type' => 'grid', 'id' => 'root', 'columns' => 12, 'children' => $def['layout']];
+                $def['layout'] = ['type' => 'grid', 'id' => 'root', 'children' => $def['layout']];
             }
             $def['layout']['type'] ??= 'grid';
             $def['layout']['id'] ??= 'root';

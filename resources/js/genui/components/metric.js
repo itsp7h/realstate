@@ -111,7 +111,8 @@ export default {
             const row = ctx.pickRow(f, p.row);
             const col = ctx.column(f, p.value);
             const d = p.compare ? delta(ctx, row?.[p.value], row?.[p.compare], p.tone_rule, 'percent', p.format, col) : null;
-            return h('div', { class: ['gx-big', p.align === 'center' && 'is-center'] },
+            const len = String(ctx.fmt.value(row?.[p.value], p.format || 'auto', col) ?? '').length;
+            return h('div', { class: ['gx-big', p.align === 'center' && 'is-center'], style: { '--gx-big-len': String(Math.max(3, len)) } },
                 h('p', { class: 'gx-big-value' }, figure(ctx, row?.[p.value], p.format || 'auto', col, 'gx-figure', p.animate !== false), unitSuffix(ctx, p.format, col)),
                 h('p', { class: 'gx-big-label' }, p.label),
                 p.context || d ? h('p', { class: 'gx-big-context' }, d?.el, p.context ? ' ' + p.context : null) : null);

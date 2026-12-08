@@ -36,6 +36,9 @@ class DefinitionValidatorTest extends TestCase
         $this->assertSame('Business Performance Analysis', $def['meta']['title']);
         $this->assertSame('grid', $def['layout']['type']);
         $this->assertCount(4, $def['layout']['children']);
+        // Regression: "columns: 12" on the root meant "children share the row 12 ways",
+        // so every component without a span printed at 1/12 (widened to 4/12) of the page.
+        $this->assertArrayNotHasKey('columns', $def['layout']);
         $this->assertSame(4, $result->stats['components']);
         // Grouped binding exposes only grouped + aggregated columns.
         $this->assertSame(['building', 'income', 'expenses'], array_map(fn ($c) => $c->key, $result->bindingColumns['by_building']));
