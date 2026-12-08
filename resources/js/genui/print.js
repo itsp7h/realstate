@@ -114,22 +114,29 @@ function expandForPrint(def, print) {
     return { ...def, layout: walk(layout), components: undefined };
 }
 
+// Cover labels follow the report's language, like the contents heading.
+const COVER_TEXT = {
+    en: { period: 'Period', asOf: 'Figures as of', audience: 'Prepared for', version: 'Version', report: 'Report', conf: { internal: 'Internal', confidential: 'Confidential', restricted: 'Restricted' } },
+    ar: { period: 'الفترة', asOf: 'الأرقام حتى', audience: 'مُعدّ لـ', version: 'الإصدار', report: 'تقرير', conf: { internal: 'داخلي', confidential: 'سري', restricted: 'مقيّد' } },
+};
+
 function cover(payload, meta, ctx) {
     const b = payload.branding || {};
+    const t = COVER_TEXT[ctx.locale] || COVER_TEXT.en;
     const asOf = payload.data_as_of || payload.resolved_at;
     return h('section', { class: 'gx-cover' },
         h('div', { class: 'gx-cover-top' },
             b.logo ? h('img', { class: 'gx-cover-logo', src: b.logo, alt: b.organization || '' }) : h('p', { class: 'gx-cover-org' }, b.organization || ''),
-            meta.confidentiality && meta.confidentiality !== 'public' ? h('p', { class: 'gx-cover-conf' }, icon('lock'), cap(meta.confidentiality)) : null),
+            meta.confidentiality && meta.confidentiality !== 'public' ? h('p', { class: 'gx-cover-conf' }, icon('lock'), t.conf[meta.confidentiality] || cap(meta.confidentiality)) : null),
         h('div', { class: 'gx-cover-main' },
-            h('h1', { class: 'gx-cover-title' }, meta.title || 'Report'),
+            h('h1', { class: 'gx-cover-title' }, meta.title || t.report),
             meta.subtitle ? h('p', { class: 'gx-cover-sub' }, meta.subtitle) : null,
             h('span', { class: 'gx-cover-rule', 'aria-hidden': 'true' })),
         h('dl', { class: 'gx-cover-meta' },
-            meta.period_label ? item('Period', meta.period_label) : null,
-            item('Figures as of', asOf ? ctx.fmt.date(asOf, true) : '—'),
-            meta.audience ? item('Prepared for', meta.audience) : null,
-            item('Version', String(payload.version ?? 1))));
+            meta.period_label ? item(t.period, meta.period_label) : null,
+            item(t.asOf, asOf ? ctx.fmt.date(asOf, true) : '—'),
+            meta.audience ? item(t.audience, meta.audience) : null,
+            item(t.version, String(payload.version ?? 1))));
 }
 
 function item(label, value) { return h('div', {}, h('dt', {}, label), h('dd', {}, value)); }

@@ -26,6 +26,8 @@ class SyntheticData
 
     private const STATUSES = ['active', 'pending', 'overdue', 'completed', 'open', 'closed'];
 
+    private const AGE_BUCKETS = ['Not yet due', '1–30 days', '31–60 days', '61–90 days', '91–120 days', 'Over 120 days'];
+
     private const CATEGORIES = ['Rent', 'Service charge', 'Utilities', 'Maintenance', 'Parking', 'Other'];
 
     public function __construct(private DatasetRegistry $datasets, private TransformEngine $transforms) {}
@@ -85,6 +87,9 @@ class SyntheticData
     /** @param  list<Column>  $columns */
     private function rows(string $key, array $columns, int $count, array $params): array
     {
+        if ($key === 'finance.pnl_statement') {
+            return $this->statement($columns);
+        }
         $year = (int) ($params['year'] ?? now()->year);
         $start = CarbonImmutable::create(max(2000, min(2100, $year)), 1, 1);
         $rows = [];
@@ -94,6 +99,16 @@ class SyntheticData
                 $row[$c->key] = $this->value($key, $c, $i, $start);
             }
             $rows[] = $this->reconcile($row, $columns, crc32("{$key}|{$i}") % 1000 / 1000);
+        }
+        // A share column is each row's part of the whole, so the shares add up to 100.
+        foreach (['share_pct' => 'amount', 'share_of_total' => 'amount'] as $share => $of) {
+            $total = $rows && array_key_exists($share, $rows[0]) && array_key_exists($of, $rows[0]) ? array_sum(array_column($rows, $of)) : 0;
+            if ($total > 0) {
+                foreach ($rows as &$r) {
+                    $r[$share] = round($r[$of] / $total * 100, 1);
+                }
+                unset($r);
+            }
         }
 
         return $rows;
@@ -137,6 +152,40 @@ class SyntheticData
         return $row;
     }
 
+    /**
+     * An income statement only reads right with named lines whose subtotals add up,
+     * so this one dataset gets a fixed shape instead of generic rows.
+     *
+     * @param  list<Column>  $columns
+     */
+    private function statement(array $columns): array
+    {
+        $lines = [
+            ['revenue', 'rent', 'Rent collected', 214500], ['revenue', 'service', 'Service charges', 18240],
+            ['revenue', 'utilities', 'Utilities recharged', 9870], ['revenue', 'parking', 'Parking', 4320],
+            ['expenses', 'maintenance', 'Maintenance', 26410], ['expenses', 'utilities_paid', 'Utilities paid', 11930],
+            ['expenses', 'management', 'Management fees', 15600], ['expenses', 'other', 'Other expenses', 6280],
+        ];
+        $rows = [];
+        $n = 0;
+        $totals = ['revenue' => 0, 'expenses' => 0];
+        foreach (['revenue' => 'Total revenue', 'expenses' => 'Total expenses'] as $section => $label) {
+            foreach ($lines as [$sec, $key, $line, $amount]) {
+                if ($sec === $section) {
+                    $totals[$section] += $amount;
+                    $rows[] = ['section' => $sec, 'line_key' => $key, 'line' => $line, 'amount' => $amount,
+                        'signed_amount' => $sec === 'expenses' ? -$amount : $amount, 'row_type' => 'line', 'sort_order' => ++$n];
+                }
+            }
+            $rows[] = ['section' => $section, 'line_key' => 'total_'.$section, 'line' => $label, 'amount' => $totals[$section], 'row_type' => 'subtotal', 'sort_order' => ++$n];
+        }
+        $rows[] = ['section' => 'total', 'line_key' => 'net_profit', 'line' => 'Net profit', 'amount' => $totals['revenue'] - $totals['expenses'], 'row_type' => 'total', 'sort_order' => ++$n];
+        $keys = array_map(fn (Column $c) => $c->key, $columns);
+
+        // Keep only the dataset's own columns, in case the statement's shape changes.
+        return array_map(fn (array $r) => array_intersect_key($r + array_fill_keys($keys, null), array_flip($keys)), $rows);
+    }
+
     private function value(string $dataset, Column $c, int $i, CarbonImmutable $start): mixed
     {
         // Deterministic 0..1 per dataset/column/row, with a gentle trend so series look plausible.
@@ -144,7 +193,8 @@ class SyntheticData
         $k = strtolower($c->key);
 
         return match ($c->type) {
-            'date' => $start->addMonths($i)->toDateString(),
+            // Spans read as spans: an end or expiry falls a year after the matching start.
+            'date' => (preg_match('/(^|_)(end|expir|to|until)/', $k) ? $start->addMonths($i)->addYear()->subDay() : $start->addMonths($i))->toDateString(),
             'datetime' => $start->addMonths($i)->setTime(9, 0)->toAtomString(),
             'boolean' => $i % 3 !== 2,
             'percent' => round(55 + 40 * $r, $c->scale()),
@@ -163,6 +213,8 @@ class SyntheticData
     private function text(string $key, string $label, int $i): string
     {
         return match (true) {
+            str_contains($key, 'code') || str_ends_with($key, '_no') || str_contains($key, 'reference') => strtoupper(substr(preg_replace('/[^a-z]/', '', $key), 0, 2)).'-'.str_pad((string) (101 + $i), 4, '0', STR_PAD_LEFT),
+            str_contains($key, 'bucket') || str_contains($key, 'age') && str_contains($key, 'label') => self::AGE_BUCKETS[$i % count(self::AGE_BUCKETS)],
             str_contains($key, 'building') || str_contains($key, 'property') => self::BUILDINGS[$i % count(self::BUILDINGS)],
             str_contains($key, 'tenant') || str_contains($key, 'customer') => 'Sample tenant '.($i + 1),
             str_contains($key, 'unit') => chr(65 + $i % 5).'-'.(101 + $i),

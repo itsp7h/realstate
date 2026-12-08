@@ -180,6 +180,40 @@ class PlaygroundTest extends TestCase
         $this->assertArrayHasKey('column_totals', $data['buildings']['meta'], 'tables page locally with exact totals');
     }
 
+    public function test_the_synthetic_income_statement_has_named_lines_that_add_up(): void
+    {
+        $user = User::factory()->create(['role' => 'admin']);
+        $rows = app(SyntheticData::class)->resolve(['pnl' => ['dataset' => 'finance.pnl_statement']], $user)['pnl']['rows'];
+
+        $by = fn (string $section, string $type) => array_values(array_filter($rows, fn ($r) => $r['section'] === $section && $r['row_type'] === $type));
+        $revenue = array_sum(array_column($by('revenue', 'line'), 'amount'));
+        $expenses = array_sum(array_column($by('expenses', 'line'), 'amount'));
+
+        $this->assertContains('Rent collected', array_column($rows, 'line'));
+        $this->assertEquals($revenue, $by('revenue', 'subtotal')[0]['amount']);
+        $this->assertEquals($expenses, $by('expenses', 'subtotal')[0]['amount']);
+        $this->assertEquals($revenue - $expenses, $by('total', 'total')[0]['amount']);
+    }
+
+    public function test_synthetic_ageing_has_real_buckets_and_shares_that_add_up(): void
+    {
+        $user = User::factory()->create(['role' => 'admin']);
+        $rows = app(SyntheticData::class)->resolve(['a' => ['dataset' => 'finance.receivables_aging']], $user)['a']['rows'];
+
+        $this->assertSame('Not yet due', $rows[0]['bucket_label']);
+        $this->assertEqualsWithDelta(100, array_sum(array_column($rows, 'share_pct')), 0.5);
+    }
+
+    public function test_synthetic_leases_end_after_they_start(): void
+    {
+        $user = User::factory()->create(['role' => 'admin']);
+        $rows = app(SyntheticData::class)->resolve(['l' => ['dataset' => 'leasing.leases']], $user)['l']['rows'];
+
+        foreach ($rows as $row) {
+            $this->assertGreaterThan($row['start_date'], $row['end_date']);
+        }
+    }
+
     public function test_synthetic_figures_are_stable(): void
     {
         $a = $this->postJson('/ai-reports/playground/preview', ['definition' => $this->sample('report-financial')])->json('payload.data');

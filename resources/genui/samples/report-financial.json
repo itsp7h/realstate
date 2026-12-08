@@ -27,6 +27,18 @@
       "params": {
         "limit": 10
       }
+    },
+    "statement_lines": {
+      "dataset": "finance.pnl_statement",
+      "transform": {
+        "filter": [
+          {
+            "column": "row_type",
+            "op": "eq",
+            "value": "line"
+          }
+        ]
+      }
     }
   },
   "components": [
@@ -59,13 +71,13 @@
       "id": "wf",
       "type": "waterfall_chart",
       "span": 6,
-      "data_ref": "statement",
+      "data_ref": "statement_lines",
       "title": "From income to profit",
       "props": {
         "category": "line",
-        "value": "amount",
+        "value": "signed_amount",
         "show_total": true,
-        "total_label": "Net"
+        "total_label": "Net profit"
       }
     },
     {

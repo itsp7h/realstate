@@ -75,6 +75,10 @@ class FinanceAccuracyTest extends TestCase
         $this->assertSame('1360.625', $st['total_revenue']);
         $this->assertSame('70.005', $st['total_expense']);
         $this->assertSame('1290.620', $st['net_profit']);
+
+        // Signed amounts (for waterfalls) sum to net profit across the line items.
+        $lines = array_filter($this->fetchDataset('finance.pnl_statement', ['date_from' => '2026-03-01', 'date_to' => '2026-04-30'])->rows, fn ($r) => $r['row_type'] === 'line');
+        $this->assertSame('1290.620', \App\GenUI\Data\Decimal::round(\App\GenUI\Data\Decimal::sum(array_column($lines, 'signed_amount')), 3));
     }
 
     /** Scenario shared by the ageing tests; today is 2026-06-15. */

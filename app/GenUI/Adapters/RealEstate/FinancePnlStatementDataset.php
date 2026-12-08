@@ -4,6 +4,7 @@ namespace App\GenUI\Adapters\RealEstate;
 
 use App\GenUI\Data\Column;
 use App\GenUI\Data\DataFrame;
+use App\GenUI\Data\Decimal;
 use App\GenUI\Schema\ObjectNode;
 use App\GenUI\Schema\S;
 use App\Models\User;
@@ -67,6 +68,7 @@ class FinancePnlStatementDataset extends RealEstateDataset
             Column::string('line_key', 'Line key'),
             Column::string('line', 'Line'),
             Column::money('amount', 'Amount'),
+            Column::money('signed_amount', 'Signed amount', 'BHD', 3, 'Line items only: revenue positive, expenses negative; empty on subtotal and total rows. Filter row_type = line and use this for a waterfall from income to profit.'),
             Column::string('row_type', 'Row type', 'line | subtotal | total'),
             Column::integer('sort_order', 'Order'),
         ];
@@ -93,13 +95,15 @@ class FinancePnlStatementDataset extends RealEstateDataset
         $n = 0;
         foreach (self::LINES as $section => $lines) {
             foreach ($lines as $key => $label) {
-                $rows[] = ['section' => $section, 'line_key' => $key, 'line' => $label, 'amount' => $st[$section][$key], 'row_type' => 'line', 'sort_order' => ++$n];
+                $amount = $st[$section][$key];
+                $rows[] = ['section' => $section, 'line_key' => $key, 'line' => $label, 'amount' => $amount,
+                    'signed_amount' => $section === 'expenses' ? Decimal::sub(0, $amount) : $amount, 'row_type' => 'line', 'sort_order' => ++$n];
             }
             $rows[] = $section === 'revenue'
-                ? ['section' => 'revenue', 'line_key' => 'total_revenue', 'line' => 'Total revenue', 'amount' => $st['total_revenue'], 'row_type' => 'subtotal', 'sort_order' => ++$n]
-                : ['section' => 'expenses', 'line_key' => 'total_expense', 'line' => 'Total expenses', 'amount' => $st['total_expense'], 'row_type' => 'subtotal', 'sort_order' => ++$n];
+                ? ['section' => 'revenue', 'line_key' => 'total_revenue', 'line' => 'Total revenue', 'amount' => $st['total_revenue'], 'signed_amount' => null, 'row_type' => 'subtotal', 'sort_order' => ++$n]
+                : ['section' => 'expenses', 'line_key' => 'total_expense', 'line' => 'Total expenses', 'amount' => $st['total_expense'], 'signed_amount' => null, 'row_type' => 'subtotal', 'sort_order' => ++$n];
         }
-        $rows[] = ['section' => 'total', 'line_key' => 'net_profit', 'line' => 'Net profit', 'amount' => $st['net_profit'], 'row_type' => 'total', 'sort_order' => ++$n];
+        $rows[] = ['section' => 'total', 'line_key' => 'net_profit', 'line' => 'Net profit', 'amount' => $st['net_profit'], 'signed_amount' => null, 'row_type' => 'total', 'sort_order' => ++$n];
 
         return DataFrame::make($this->columns(), $rows, ['period' => self::periodMeta($from, $to), 'currency' => 'BHD']);
     }

@@ -48,6 +48,12 @@ html.gx-locked { overflow: hidden; }
 }
 .gx-overlay[data-mode="drawer"][data-size="large"] .gx-sheet { width: min(900px, 100vw); }
 .gx-overlay[data-mode="drawer"][data-size="full"] .gx-sheet { width: 100vw; }
+/* A drawer is narrow on any screen: the title gets the full width and the toolbar sits under it,
+   otherwise the title column is squeezed until words break mid-letter. */
+.gx-overlay[data-mode="drawer"]:not([data-size="full"]) .gx-mast { flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) var(--sp-6) var(--sp-4); }
+.gx-overlay[data-mode="drawer"]:not([data-size="full"]) .gx-mast-text { width: 100%; }
+.gx-overlay[data-mode="drawer"]:not([data-size="full"]) .gx-tools { width: 100%; justify-content: space-between; }
+.gx-overlay[data-mode="drawer"]:not([data-size="full"]) .gx-seg { margin-inline-end: auto; }
 
 /* One orchestrated entrance: the sheet rises, then the gold rule draws. */
 .gx-overlay.is-entering { animation: gx-fade var(--dur-slow) ease-out both; }

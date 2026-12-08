@@ -24,7 +24,9 @@ body { font-family: var(--font-body); color: var(--text-primary); -webkit-print-
 /* cover: the masthead idea at page scale — navy field, one gold rule */
 .gx-cover {
     display: flex; flex-direction: column; justify-content: space-between;
-    height: 267mm; box-sizing: border-box; margin: -12mm -12mm 0; padding: 22mm 20mm 20mm;
+    /* No sideways bleed: a cover wider than the page made the document overflow, and in a
+       right-to-left report Chromium then shifted every page sideways. */
+    height: 267mm; box-sizing: border-box; margin: -12mm 0 0; padding: 22mm 12mm 20mm;
     background: var(--sidebar-bg); color: var(--text-sidebar-active);
     break-after: page;
 }

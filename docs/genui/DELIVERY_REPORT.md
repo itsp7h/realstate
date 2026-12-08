@@ -14,7 +14,7 @@ to the one it summarises.
 | [SECURITY.md](SECURITY.md) | Identity, display secrets, untrusted definitions, exports, limits, audit |
 | [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | Milestone checklist, PowerPoint export detail, owner decisions, dataset findings |
 | [examples/](examples/) | Generated PDFs, PPTX files, notes, scripts, subtitles and a complete package, all from synthetic figures |
-| [screenshots/](screenshots/) | The development playground: reports, decks, Arabic, dark, A4 width, catalog, phone |
+| [screenshots/](screenshots/) | The pop-up report viewer (modal, drawer, dark, Arabic, phone, plus a short recording of it opening) and the development playground |
 
 ## 1. Executive summary
 
@@ -227,12 +227,12 @@ Charts stay vector graphics, and Arabic text is shaped correctly. See
 
 ## 13. Automated test results
 
-Run on 2026-12-08 on this branch at `1f6250a` plus this documentation commit:
+Run on 2026-12-08 on this branch, including the viewer and print fixes below:
 
 | Suite | Result |
 |---|---|
-| Whole application, `php artisan test` | **1,292 passed**, 1 risky (pre-existing, not GenUI), 0 failed. 8,197 assertions in 169 s |
-| GenUI only (`tests/Feature/GenUI`) | **169 passed**, 2,582 assertions: Core 38, Datasets 21, Display 11, MCP 23, Pages 17, Playground 22, Publishing 28, Security 9 |
+| Whole application, `php artisan test` | **1,295 passed**, 1 risky (pre-existing, not GenUI), 0 failed. 8,244 assertions in 168 s |
+| GenUI only (`tests/Feature/GenUI`) | **172 passed**, 2,629 assertions: Core 38, Datasets 21, Display 11, MCP 23, Pages 17, Playground 25, Publishing 28, Security 9 |
 | JavaScript, `npm run test:genui` | **20 passed** (number formatting, slide geometry, PPTX mapping) |
 
 The dataset tests compare GenUI's figures with the application's own services on the same fixtures, so a
@@ -265,7 +265,22 @@ database. They covered:
 - Anything involving audio.
 
 Screenshots of the studio and player taken against the staging data copy are **not** committed, because they
-show company records. The committed screenshots use synthetic figures only.
+show company records. The committed screenshots use synthetic figures only. The viewer screenshots open real saved
+documents in the real viewer, in a scratch copy of the app with no company data, with the playground's synthetic
+figures in place of live data.
+
+**Found and fixed while preparing the viewer screenshots:**
+
+- Report PDFs were laid out in a window the full width of the paper, so charts were drawn wider than the printed
+  column and their right edge was cut off (the last month, the net profit bar). They are now laid out at the
+  printable width.
+- The cover bled past the page edges, which shifted every page of an Arabic PDF sideways. The cover no longer
+  overflows, and its labels follow the report's language.
+- In the side drawer, the toolbar squeezed the title until words broke mid-letter. The title now sits above the toolbar.
+- The financial sample's income-to-profit waterfall added expenses instead of subtracting them. The statement
+  dataset now has a `signed_amount` column (expenses negative, line items only) for waterfalls, and the sample uses it.
+- Synthetic preview data now has a real income statement whose totals add up, proper ageing buckets with shares
+  that total 100%, codes that look like codes, and lease end dates after their start dates.
 
 ## 15. Performance
 
@@ -275,7 +290,7 @@ export at a time; times include starting Chromium.
 | Work | Time | Output |
 |---|---|---|
 | Validate a sample and build synthetic data | 1.1–2.8 ms | 7–19 KB render payload |
-| Report PDF, A4 | 1.44–1.54 s | 2–3 pages, 174–196 KB |
+| Report PDF, A4 | 1.49–1.54 s | 2–3 pages, 174–196 KB |
 | Slides PDF | 1.32–1.41 s | 3–5 slides, 24–56 KB |
 | Editable PPTX | 1.58–1.93 s | 33–40 KB. For example, the technical deck has 28 text boxes, 17 shapes, 1 table, 1 native chart and 1 picture |
 | Package ZIP (educational deck, English and Arabic narration) | 4.70 s | 19 files, 126 KB |
@@ -303,6 +318,12 @@ GenUI itself makes no AI calls and has no AI cost.
 
 | File | Shows |
 |---|---|
+| `viewer-opening.webm` | 17-second recording: the report opens as a pop-up, figures count up, the gold rule draws, it scrolls and switches to the A4 view |
+| `viewer-report.png` | The pop-up viewer over the dashboard: verdict, KPIs, ageing, balances |
+| `viewer-dark.png` | Dark theme, full screen: income statement and the income-to-profit waterfall |
+| `viewer-arabic.png` | Arabic report, right to left |
+| `viewer-drawer.png` | Side-drawer layout |
+| `viewer-phone.png` | Phone width |
 | `playground-report-top.png`, `playground-report-bench.png` | Executive report sample: samples list, editor, verdict, live preview |
 | `playground-deck-top.png`, `playground-deck-bench.png` | Educational deck in the studio view with thumbnails, notes and narration |
 | `playground-arabic-top.png` | Arabic report, right to left |

@@ -12,12 +12,19 @@ const started = Date.now();
 let browser = null;
 let exit = 0;
 try {
-    const opened = await openPrintPage(job, job.pdf?.page?.viewport || [794, 1123]);
+    const p = job.pdf || {};
+    const marginMm = { narrow: 10, normal: 14, wide: 20 }[p.margins || 'normal'];
+    const m = `${marginMm}mm`;
+    // Lay the report out at the printable width (page less margins). Charts are drawn at the
+    // window's width, so a full-page window drew them wider than the printed column and the
+    // right edge was cut off.
+    const px = (mm) => Math.floor(mm * 96 / 25.4);
+    const [pageW, pageH] = p.landscape ? [297, 210] : [210, 297];
+    const viewport = p.page?.viewport || [px(pageW - 2 * marginMm), px(pageH - 2 * marginMm)];
+    const opened = await openPrintPage(job, viewport);
     browser = opened.browser;
     const { page, ready, problems } = opened;
 
-    const p = job.pdf || {};
-    const m = { narrow: '10mm', normal: '14mm', wide: '20mm' }[p.margins || 'normal'];
     const small = 'font-family: Poppins, sans-serif; font-size: 7.5pt; color: #5D6880; width: 100%; padding: 0 14mm;'; // header/footer templates cannot read CSS variables
     if (p.page) {
         // Slides: edge to edge, the slide carries its own footer and number.
