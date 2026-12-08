@@ -68,3 +68,23 @@ body { font-family: var(--font-body); color: var(--text-primary); -webkit-print-
 .gx-print-doc .gx-kpi-strip > .gx-kpi:nth-child(odd):not(:first-child) { border-inline-start: 1px solid var(--row-border); padding-inline-start: var(--sp-5); }
 /* Chrome repeats <tfoot> on every page; a total must appear once, after the last row. */
 .gx-print-doc tfoot { display: table-row-group; }
+
+/* ── decks ──────────────────────────────────────────────────────────────── */
+.gx-print-deck { width: 100%; }
+.gx-print-slide { position: relative; overflow: hidden; }
+.gx-print-slide > .gx-slide { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+body:has(.gx-print-deck.is-slides) { margin: 0; padding: 0; }
+.gx-print-deck.is-slides .gx-print-slide { break-after: page; }
+.gx-print-deck.is-slides .gx-print-slide:last-child { break-after: auto; }
+
+.gx-notes-page { break-after: page; padding-top: 2mm; }
+.gx-notes-page:last-child { break-after: auto; }
+.gx-notes-page .gx-print-slide { outline: 1px solid var(--card-border); border-radius: 2px; }
+.gx-notes-page-title {
+    margin: 9mm 0 3mm; padding-top: 3mm;
+    border-top: 2px solid var(--accent);
+    font-size: 13pt; font-weight: 600; color: var(--text-primary);
+}
+.gx-notes-page-text { font-size: 11pt; line-height: 1.6; color: var(--text-primary); max-width: 68ch; }
+.gx-notes-page-text p { margin: 0 0 3mm; }
+.gx-notes-page-text.is-empty { color: var(--text-muted); font-style: italic; }

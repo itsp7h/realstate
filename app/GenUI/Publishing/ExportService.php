@@ -21,13 +21,14 @@ use Throwable;
  */
 class ExportService
 {
-    public const FORMATS = ['pdf', 'data_csv'];
+    public const FORMATS = ['pdf', 'data_csv', 'speaker_notes_pdf', ...DeckTextExporter::FORMATS];
 
     public function __construct(
         private DocumentService $docs,
         private Capabilities $capabilities,
         private PdfRenderer $pdf,
         private CsvExporter $csv,
+        private DeckTextExporter $text,
         private Audit $audit,
     ) {}
 
@@ -36,8 +37,18 @@ class ExportService
         if (! in_array($format, self::FORMATS, true)) {
             throw new ExportException('unsupported_format', "\"{$format}\" export is not available yet.");
         }
+        if (! in_array($doc->kind, $this->capabilities->formats()[$format]['kind'] ?? [], true)) {
+            throw new ExportException('wrong_kind', "\"{$format}\" is not available for a {$doc->kind}.");
+        }
         if (! $this->capabilities->available($format)) {
             throw new ExportException('unavailable', $this->capabilities->formats()[$format]['reason'] ?? 'This format is not available on this server.');
+        }
+        if (in_array($format, DeckTextExporter::NEEDS_NARRATION, true)) {
+            $def = $this->docs->definition($doc, $version);
+            $language = $options['language'] ?? $def['meta']['language'] ?? 'en';
+            if (! DeckTextExporter::hasNarration($def, $language)) {
+                throw new ExportException('no_narration', "This deck has no narration script in \"{$language}\" yet. Add one per slide (genui_update set_narration) and export again.");
+            }
         }
         $running = Export::where('user_id', $user->id)->whereIn('status', ['queued', 'running'])->where('created_at', '>', now()->subMinutes(15))->count();
         if ($running >= (int) config('genui.limits.concurrent_jobs_per_user', 3)) {
@@ -74,38 +85,63 @@ class ExportService
         try {
             $doc = $export->document;
             $user = $export->user;
+            $dir = $this->dir($export);
+            $base = $this->baseName($doc->title, $export->version, $doc->kind);
+
+            if (in_array($export->format, DeckTextExporter::FORMATS, true)) {
+                // Notes, scripts and subtitles carry no figures, so no data snapshot is needed.
+                $def = $this->docs->definition($doc, $export->version);
+                $language = $export->options['language'] ?? $def['meta']['language'] ?? 'en';
+                $export->update(['progress' => 50, 'stage' => 'Writing']);
+                $file = $this->text->export($export->format, $def, $dir, $base, $language);
+                $this->finish($export, $file, $file['metrics']);
+
+                return;
+            }
+
             $snapshot = $this->docs->snapshot($doc, $user, $export->version, 'export');
             $export->update(['snapshot_id' => $snapshot->id, 'progress' => 35, 'stage' => 'Rendering']);
 
-            $dir = $this->dir($export);
-            $base = Str::slug($doc->title ?: 'report', '-') ?: 'report';
-            $base = mb_substr($base, 0, 80).'-v'.$export->version;
             $payload = $this->docs->renderPayload($doc, $user, $export->version);
             $payload['data'] = $snapshot->data;
             $payload['data_as_of'] = $snapshot->data_as_of?->toAtomString();
             $payload['branding'] = $snapshot->branding;
 
             $metrics = [];
-            if ($export->format === 'pdf') {
-                $path = "{$dir}/{$base}.pdf";
-                $metrics = $this->pdf->render($payload, $path, $export->options ?? []);
-                $file = ['path' => $path, 'filename' => "{$base}.pdf", 'mime' => 'application/pdf'];
+            if (in_array($export->format, ['pdf', 'speaker_notes_pdf'], true)) {
+                $notes = $export->format === 'speaker_notes_pdf';
+                $name = $notes ? "{$base}-speaker-notes.pdf" : "{$base}.pdf";
+                $path = "{$dir}/{$name}";
+                $metrics = $this->pdf->render($payload, $path, ['layout' => $notes ? 'notes' : 'slides'] + ($export->options ?? []));
+                $file = ['path' => $path, 'filename' => $name, 'mime' => 'application/pdf'];
             } else {
                 $file = $this->csv->export($snapshot->data, $dir, $base);
             }
 
-            $export->update([
-                'status' => 'done', 'progress' => 100, 'stage' => 'Ready',
-                'path' => $this->relative($file['path']), 'filename' => $file['filename'], 'mime' => $file['mime'],
-                'bytes' => filesize($file['path']), 'checksum' => hash_file('sha256', $file['path']),
-                'metrics' => $metrics, 'finished_at' => now(),
-            ]);
-            $this->audit->log('export.done', $user->id, ['format' => $export->format, 'bytes' => $export->bytes], documentId: $doc->id);
+            $this->finish($export, $file, $metrics);
         } catch (Throwable $e) {
             report($e);
             $export->update(['status' => 'failed', 'stage' => 'Failed', 'error' => mb_substr($e->getMessage(), 0, 500), 'finished_at' => now()]);
             $this->audit->log('export.failed', $export->user_id, ['format' => $export->format, 'error' => mb_substr($e->getMessage(), 0, 200)], outcome: 'error', documentId: $export->document_id);
         }
+    }
+
+    private function finish(Export $export, array $file, array $metrics): void
+    {
+        $export->update([
+            'status' => 'done', 'progress' => 100, 'stage' => 'Ready',
+            'path' => $this->relative($file['path']), 'filename' => $file['filename'], 'mime' => $file['mime'],
+            'bytes' => filesize($file['path']), 'checksum' => hash_file('sha256', $file['path']),
+            'metrics' => $metrics, 'finished_at' => now(),
+        ]);
+        $this->audit->log('export.done', $export->user_id, ['format' => $export->format, 'bytes' => $export->bytes], documentId: $export->document_id);
+    }
+
+    private function baseName(?string $title, int $version, string $kind): string
+    {
+        $base = Str::slug($title ?: ($kind === 'deck' ? 'presentation' : 'report'), '-') ?: $kind;
+
+        return mb_substr($base, 0, 80).'-v'.$version;
     }
 
     public function absolutePath(Export $export): ?string

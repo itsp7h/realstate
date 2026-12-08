@@ -8,6 +8,24 @@ import { createContext, renderReport } from './render.js';
 import { openDrill } from './drill.js';
 import { DeckView } from './deck.js';
 
+const EXPORT_LABELS = {
+    pdf: ['file-pdf', 'PDF document (A4)'],
+    data_csv: ['table', 'Data (CSV)'],
+    pptx: ['file-powerpoint', 'PowerPoint (PPTX)'],
+    speaker_notes_docx: ['file-word', 'Speaker notes (Word)'],
+    speaker_notes_md: ['file-lines', 'Speaker notes (Markdown)'],
+    speaker_notes_txt: ['file-lines', 'Speaker notes (text)'],
+    narration_script: ['microphone', 'Narration script'],
+    subtitles_vtt: ['closed-captioning', 'Subtitles (WebVTT)'],
+    subtitles_srt: ['closed-captioning', 'Subtitles (SRT)'],
+    transcript: ['file-lines', 'Transcript'],
+    package_zip: ['file-zipper', 'Complete package (ZIP)'],
+};
+/** Menu label + icon per export format; a deck's PDF is its slides. */
+function exportLabels(kind) {
+    return kind === 'deck' ? { ...EXPORT_LABELS, pdf: ['file-pdf', 'Slides (PDF)'] } : EXPORT_LABELS;
+}
+
 const STORE = 'genui.presentations';
 
 export class Viewer {
@@ -277,7 +295,7 @@ class Presentation {
     exportControl() {
         const formats = this.payload.export_formats || [];
         if (!formats.length) return null;
-        const labels = { pdf: ['file-pdf', 'PDF document (A4)'], data_csv: ['table', 'Data (CSV)'] };
+        const labels = exportLabels(this.kind);
         const menu = h('div', { class: 'gx-menu', role: 'menu', hidden: true },
             formats.map((f) => h('button', { type: 'button', role: 'menuitem', class: 'gx-menu-item', onclick: () => { menu.hidden = true; this.exportAs(f); } },
                 icon(labels[f]?.[0] || 'download'), labels[f]?.[1] || f)));
@@ -288,7 +306,7 @@ class Presentation {
     }
 
     async exportAs(format) {
-        const toast = this.toast(format === 'pdf' ? 'Preparing the PDF…' : 'Preparing the data…', 'busy');
+        const toast = this.toast(`Preparing ${(exportLabels(this.kind)[format]?.[1] || format).replace(/ \(.*\)$/, '').toLowerCase()}…`, 'busy');
         try {
             let { export: ex } = await api('POST', routes.exports(this.id), { format, version: this.version });
             for (let i = 0; i < 90 && ['queued', 'running'].includes(ex.status); i++) {

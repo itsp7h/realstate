@@ -3,6 +3,7 @@
 namespace App\Http\Requests\GenUI;
 
 use App\GenUI\Publishing\ExportService;
+use App\GenUI\Vocabulary;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StartExportRequest extends FormRequest
@@ -20,11 +21,15 @@ class StartExportRequest extends FormRequest
             'orientation' => ['nullable', 'string', 'in:portrait,landscape'],
             'color_mode' => ['nullable', 'string', 'in:full,ink_saver'],
             'cover' => ['nullable', 'boolean'],
+            'language' => ['nullable', 'string', 'in:'.implode(',', Vocabulary::LOCALES)],
         ];
     }
 
     public function messages(): array
     {
-        return ['format.in' => 'Choose PDF or data (CSV).'];
+        return [
+            'format.in' => 'Choose one of the listed export formats.',
+            'language.in' => 'Choose English (en) or Arabic (ar).',
+        ];
     }
 }

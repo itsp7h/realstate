@@ -7,6 +7,7 @@ use App\GenUI\Publishing\ExportException;
 use App\GenUI\Publishing\ExportService;
 use App\GenUI\Schema\ObjectNode;
 use App\GenUI\Schema\S;
+use App\GenUI\Vocabulary;
 use App\Models\GenUI\Export;
 use App\Models\User;
 use Laravel\Mcp\Server\Attributes\Description;
@@ -14,8 +15,9 @@ use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('genui_export')]
 #[Description(<<<'TXT'
-Export a saved report: start {document_id, format: pdf|data_csv, version?, orientation?, color_mode?} → returns export_id; status {export_id} → progress and, when done, a download link the user can open while signed in; list {document_id}.
-Exports freeze the data at the moment they run. Only formats marked available by genui_capabilities (section "formats") work on this server — never promise a format that is unavailable.
+Export a saved report or deck: start {document_id, format, version?, orientation?, color_mode?, language?} → returns export_id; status {export_id} → progress and, when done, a download link the user can open while signed in; list {document_id}.
+Reports: pdf, data_csv. Decks also: speaker_notes_txt | _md | _docx, narration_script, subtitles_srt, subtitles_vtt, transcript (language picks the narration language; subtitle timing is estimated until narration audio exists, and the files say so).
+Data exports freeze the figures at the moment they run. Only formats marked available by genui_capabilities (section "formats") work on this server — never promise a format that is unavailable.
 TXT)]
 class ExportTool extends GenUITool
 {
@@ -29,6 +31,7 @@ class ExportTool extends GenUITool
             'version' => S::int(1),
             'orientation' => S::enum(['portrait', 'landscape']),
             'color_mode' => S::enum(['full', 'ink_saver']),
+            'language' => S::enum(Vocabulary::LOCALES),
         ], ['action']);
     }
 
@@ -42,9 +45,10 @@ class ExportTool extends GenUITool
                 }
                 $doc = $this->document($args['document_id'], $user);
                 try {
-                    $export = $exports->start($doc, $user, $args['format'], array_intersect_key($args, array_flip(['orientation', 'color_mode'])), $args['version'] ?? null);
+                    $export = $exports->start($doc, $user, $args['format'], array_intersect_key($args, array_flip(['orientation', 'color_mode', 'language'])), $args['version'] ?? null);
                 } catch (ExportException $e) {
-                    throw new ToolException($e->codeName, $e->getMessage(), ['available_formats' => array_keys(array_filter(app(Capabilities::class)->formats(), fn ($f) => $f['available']))]);
+                    throw new ToolException($e->codeName, $e->getMessage(), ['available_formats' => array_keys(array_filter(app(Capabilities::class)->formats(),
+                        fn ($f, $k) => $f['available'] && in_array($doc->kind, $f['kind'], true) && in_array($k, ExportService::FORMATS, true), ARRAY_FILTER_USE_BOTH))]);
                 }
 
                 return ['document_id' => $doc->id, 'export' => $export->summary(),

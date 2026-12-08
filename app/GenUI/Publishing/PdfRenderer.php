@@ -30,6 +30,16 @@ class PdfRenderer
         $print = $payload['definition']['print'] ?? [];
         $meta = $payload['definition']['meta'] ?? [];
 
+        // Decks print as slides (one per page, at PowerPoint's 7.5in height) or as notes pages (A4).
+        $kind = $payload['document']['kind'] ?? ($payload['definition']['kind'] ?? 'report');
+        $layout = $kind === 'deck' ? ($options['layout'] ?? 'slides') : 'report';
+        $options['layout'] = $layout;
+        $slidePage = null;
+        if ($layout === 'slides') {
+            [$rw, $rh] = array_map('intval', explode(':', (string) ($payload['definition']['settings']['aspect_ratio'] ?? '16:9')) + [1 => 9]);
+            $slidePage = ['width' => round(7.5 * $rw / max(1, $rh), 3).'in', 'height' => '7.5in', 'viewport' => [(int) round(720 * $rw / max(1, $rh)), 720]];
+        }
+
         $job = [
             'payload' => $payload,
             'options' => $options,
@@ -45,6 +55,7 @@ class PdfRenderer
                 'footer' => $print['footer'] ?? ($payload['branding']['organization'] ?? ''),
                 'page_numbers' => $print['page_numbers'] ?? true,
                 'confidentiality' => in_array($meta['confidentiality'] ?? null, ['confidential', 'restricted'], true) ? ucfirst($meta['confidentiality']) : '',
+                'page' => $slidePage,
             ],
         ];
 

@@ -38,7 +38,8 @@ const types = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/wo
 const browser = await chromium.launch({ executablePath: job.chromium, args: ['--no-sandbox', '--disable-gpu', '--font-render-hinting=none'] });
 let exit = 0;
 try {
-    const page = await (await browser.newContext({ viewport: { width: 794, height: 1123 }, javaScriptEnabled: true, offline: false })).newPage();
+    const vp = job.pdf?.page?.viewport || [794, 1123];
+    const page = await (await browser.newContext({ viewport: { width: vp[0], height: vp[1] }, javaScriptEnabled: true, offline: false })).newPage();
     const problems = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
@@ -63,7 +64,11 @@ try {
     const p = job.pdf || {};
     const m = { narrow: '10mm', normal: '14mm', wide: '20mm' }[p.margins || 'normal'];
     const small = 'font-family: Poppins, sans-serif; font-size: 7.5pt; color: #5D6880; width: 100%; padding: 0 14mm;'; // header/footer templates cannot read CSS variables
-    await page.pdf({
+    if (p.page) {
+        // Slides: edge to edge, the slide carries its own footer and number.
+        // Page size comes from the document's own @page rule (Chromium would turn explicit sizes portrait).
+        await page.pdf({ path: outPath, preferCSSPageSize: true, printBackground: true, margin: { top: 0, bottom: 0, left: 0, right: 0 }, displayHeaderFooter: false });
+    } else await page.pdf({
         path: outPath, format: 'A4', landscape: !!p.landscape, printBackground: true, preferCSSPageSize: false,
         margin: { top: m, bottom: m, left: m, right: m },
         displayHeaderFooter: true,
