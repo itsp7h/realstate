@@ -1,5 +1,5 @@
 // The presentation surface: one sheet per open report, rising over the app.
-// Holds the masthead, toolbar, filter bar and report body, and answers every
+// Holds the masthead (with read-only labels for the filters the assistant set), toolbar and report body, and answers every
 // display event the AI can send (update, highlight, filters, resize…).
 
 import { h, icon, clear, reducedMotion } from './dom.js';
@@ -236,18 +236,18 @@ class Presentation {
                 meta.subtitle ? h('p', { class: 'gx-mast-sub' }, meta.subtitle) : null,
                 h('div', { class: 'gx-mast-chips' },
                     meta.period_label ? h('span', { class: 'gx-chip' }, icon('calendar'), meta.period_label) : null,
+                    ...this.filterChips(def.filters || [], meta),
                     this.provenanceChip(),
                     meta.confidentiality && meta.confidentiality !== 'internal' ? h('span', { class: 'gx-chip is-conf' }, icon('lock'), cap(meta.confidentiality)) : null,
                     h('span', { class: 'gx-chip is-quiet', title: 'Version' }, `v${this.version}`))),
             this.toolbar(),
             h('span', { class: 'gx-mast-rule', 'aria-hidden': 'true' }));
 
-        this.filterBar = this.buildFilters(def.filters || []);
         this.body = h('div', { class: 'gx-body', tabindex: '-1' });
         this.sheet = h('section', {
             class: 'gx-sheet', role: 'dialog', 'aria-modal': this.mode === 'drawer' ? 'false' : 'true', 'aria-labelledby': titleId,
             dir: (meta.locale || meta.language) === 'ar' ? 'rtl' : 'ltr',
-        }, this.masthead, this.filterBar, this.body);
+        }, this.masthead, this.body);
         clear(this.el).append(this.sheet);
 
         document.documentElement.classList.toggle('gx-locked', this.mode !== 'drawer');
@@ -336,43 +336,34 @@ class Presentation {
         };
     }
 
-    buildFilters(filters) {
-        if (!filters.length) return null;
-        const bar = h('form', { class: 'gx-filters', onsubmit: (e) => e.preventDefault(), 'aria-label': 'Report filters' });
+    /**
+     * The report is driven from the chat: the assistant sets filters (genui_display_control
+     * "filters" or a new version), so the viewer shows what is applied but offers no controls.
+     */
+    filterChips(filters, meta) {
+        const locale = (meta.locale || meta.language) === 'ar' ? 'ar' : 'en-GB';
+        const day = (d) => {
+            const t = Date.parse(`${d}T00:00:00Z`);
+            return Number.isNaN(t) ? String(d) : new Date(t).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+        };
+        const chips = [];
         for (const f of filters) {
+            const v = this.filters[f.id];
+            if (v === undefined || v === null || v === '' || v === false || (Array.isArray(v) && v.every((x) => !x))) continue;
             const label = f.label || cap(f.id.replace(/_/g, ' '));
-            const val = this.filters[f.id];
-            let control;
-            const set = (v) => this.setFilters({ ...this.filters, [f.id]: v });
+            let text;
             if (f.type === 'date_range') {
-                const [a, b] = Array.isArray(val) ? val : [null, null];
-                const from = h('input', { type: 'date', class: 'gx-input', value: a || '', 'aria-label': `${label} from`, max: b || null });
-                const to = h('input', { type: 'date', class: 'gx-input', value: b || '', 'aria-label': `${label} to`, min: a || null });
-                const go = () => {
-                    if (from.value && to.value && from.value > to.value) { to.setCustomValidity('The end date must be on or after the start date.'); to.reportValidity(); return; }
-                    to.setCustomValidity('');
-                    set([from.value || null, to.value || null]);
-                };
-                from.addEventListener('change', go); to.addEventListener('change', go);
-                control = h('span', { class: 'gx-range' }, from, h('span', { class: 'gx-muted', 'aria-hidden': 'true' }, 'to'), to);
-            } else if (f.type === 'select' || f.type === 'year') {
-                const opts = f.type === 'year' && !f.options?.length
-                    ? Array.from({ length: 6 }, (_, i) => { const y = new Date().getFullYear() - i; return { value: y, label: String(y) }; })
-                    : (f.options || []);
-                control = h('select', { class: 'gx-input', 'aria-label': label, onchange: (e) => set(e.target.value || null) },
-                    h('option', { value: '' }, 'All'),
-                    opts.map((o) => h('option', { value: o.value, selected: String(o.value) === String(val ?? '') }, o.label ?? String(o.value))));
+                const [a, b] = v;
+                text = a && b ? `${day(a)} – ${day(b)}` : a ? `from ${day(a)}` : `until ${day(b)}`;
             } else if (f.type === 'toggle') {
-                control = h('input', { type: 'checkbox', class: 'gx-check', checked: !!val, 'aria-label': label, onchange: (e) => set(e.target.checked) });
+                text = null;
             } else {
-                let t;
-                control = h('input', { type: 'search', class: 'gx-input', value: val || '', maxlength: 100, placeholder: 'Search', 'aria-label': label,
-                    oninput: (e) => { clearTimeout(t); t = setTimeout(() => set(e.target.value.trim() || null), 350); } });
+                const opt = (f.options || []).find((o) => String(o.value) === String(v));
+                text = opt?.label ?? (Array.isArray(v) ? v.join(', ') : String(v));
             }
-            bar.append(h('label', { class: 'gx-filter' }, h('span', { class: 'gx-filter-label' }, label), control));
+            chips.push(h('span', { class: 'gx-chip', title: 'Set by the assistant. Ask in the chat to change it.' }, icon('filter'), text ? `${label}: ${text}` : label));
         }
-        bar.append(h('button', { type: 'button', class: 'gx-link', onclick: () => { this.filters = {}; this.initFilterDefaults(); this.build(false); this.refreshData(); } }, 'Reset filters'));
-        return bar;
+        return chips;
     }
 
     // ── body ─────────────────────────────────────────────────────────────

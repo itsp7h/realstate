@@ -80,7 +80,9 @@ final class Schemas
             'param' => S::str(40)->describe('Dataset parameter set by the filter (date_range: "from,to" pair of param names).'),
             'default' => S::oneOf(['scalar' => S::scalar(120), 'list' => S::arr(S::scalar(120), 20)], fn ($v) => is_array($v) ? 'list' : 'scalar'),
             'options' => S::arr(S::obj(['value' => S::scalar(120), 'label' => S::str(80)], ['value']), 50),
-        ], ['id', 'type', 'targets', 'param']), 8);
+        ], ['id', 'type', 'targets', 'param']), 8)
+            ->describe('Filters YOU set from the chat: the viewer shows no filter controls, only a read-only label of each filter in use. '
+                .'Change one with genui_display_control set_filters / clear_filters when the user asks in the chat.');
     }
 
     public static function span(): Node

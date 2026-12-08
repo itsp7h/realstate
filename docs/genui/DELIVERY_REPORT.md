@@ -66,7 +66,7 @@ The ten decisions are in [ARCHITECTURE.md §1](ARCHITECTURE.md#1-key-decisions).
 | Data | 28 datasets, transforms (filter, derive incl. percent change / share / running total / rank, group, aggregate, sort, select, limit) in exact decimals, provenance and "as of" on every frame | `app/GenUI/Data`, `Adapters/RealEstate` |
 | Documents | Versions, restore, duplicate, frozen snapshots, live or frozen mode, library with server-side filters and pagination | `app/GenUI/Documents`, `/ai-reports` |
 | Displays | Register, poll, acknowledge, render confirmation, per-tab secret, named screens, delivery states that never over-claim | `app/GenUI/Display`, `resources/js/genui/runtime.js` |
-| Viewer | Modal, drawer and full screen; filters, drill, highlight and focus from the assistant; light and dark; Arabic RTL; A4 width | `resources/js/genui/viewer.js`, `render.js`, `components/*` |
+| Viewer | Modal, drawer and full screen; drill, highlight and focus from the assistant; filters are set from the chat and shown as read-only labels (no filter controls in the report); light and dark; Arabic RTL; A4 width | `resources/js/genui/viewer.js`, `render.js`, `components/*` |
 | Presentations | Slide canvas (frames, grid, connectors, backgrounds), layout validator, studio (rail, stage, notes), player with transitions, remote control | `deck.js`, `slides.js`, `app/GenUI/Presentation` |
 | Exports | Report PDF (A4, cover, contents, watermark, exact column totals), CSV, slides PDF, PPTX, notes, scripts, subtitles, transcript, package ZIP | `app/GenUI/Publishing`, `resources/genui-node` |
 | AI reports pages | Library, document page with downloads, Assistants (keys), Screens, Settings, Playground | `resources/views/genui`, `app/Http/Controllers/GenUI` |
@@ -277,6 +277,8 @@ figures in place of live data.
 - The cover bled past the page edges, which shifted every page of an Arabic PDF sideways. The cover no longer
   overflows, and its labels follow the report's language.
 - In the side drawer, the toolbar squeezed the title until words broke mid-letter. The title now sits above the toolbar.
+- The viewer had its own date-picker filter bar. Reports are driven from the chat, so it is gone: filters the
+  assistant sets (`genui_display_control set_filters`) show as read-only labels in the header.
 - The financial sample's income-to-profit waterfall added expenses instead of subtracting them. The statement
   dataset now has a `signed_amount` column (expenses negative, line items only) for waterfalls, and the sample uses it.
 - Synthetic preview data now has a real income statement whose totals add up, proper ageing buckets with shares
