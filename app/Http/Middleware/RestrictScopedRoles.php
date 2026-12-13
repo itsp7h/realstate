@@ -43,6 +43,9 @@ class RestrictScopedRoles
             // Its own account: this role is confined to a module, not barred
             // from changing its own password.
             'profile', 'profile/*',
+            // AI reports: the door only. GenUI's allowed-roles setting decides whether the
+            // role may use it, and each dataset re-checks the role before returning a row.
+            ...self::AI_REPORTS,
             'logout',
         ],
 
@@ -68,9 +71,13 @@ class RestrictScopedRoles
             'reports', 'reports/*',
             'tenants/search',
             'profile', 'profile/*',
+            ...self::AI_REPORTS,
             'logout',
         ],
     ];
+
+    /** AI reports pages and the browser runtime's display/rendering calls. Admin-only pages keep `role:admin`. */
+    private const AI_REPORTS = ['ai-reports', 'ai-reports/*', 'genui/*'];
 
     /**
      * What a refused account is told, per role — the message names the slice

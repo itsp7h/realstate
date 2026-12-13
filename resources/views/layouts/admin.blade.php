@@ -98,6 +98,10 @@
     @stack('styles')
 
     <link rel="stylesheet" href="{{ $css('css/app-mobile.css') }}">
+
+    {{-- TAKEONE GenUI display runtime: renders AI-generated reports in this tab.
+         Emits nothing unless enabled, migrated, built and allowed for this role. --}}
+    {{ app(\App\GenUI\Support\Frontend::class)->tags(auth()->user()) }}
 </head>
 @php
     /* ── Desktop shell nav model — DASHBOARD-SPEC.md §1 ───────────────────
@@ -126,6 +130,10 @@
     $railAccounting  = (bool) $railUser?->canAccessAccounting();
     $railMaintenance = (bool) $railUser?->canAccessMaintenance();
     $railConfig      = (bool) $railUser?->canOpenConfiguration();
+    /* AI reports: shown once its tables exist; admins also see it while the
+       feature is off, landing on its settings so they can switch it on. */
+    $railGenui      = app(\App\GenUI\Support\Frontend::class)->navVisible($railUser);
+    $railGenuiRoute = $railGenui && app(\App\GenUI\Settings::class)->userMayUse($railUser) ? 'genui.library.index' : 'genui.settings.edit';
 
     $navGroups = [
         'OVERVIEW' => [
@@ -150,6 +158,7 @@
             ]],
             ['route' => 'maintenance.index',     'label' => 'Maintenance', 'icon' => 'fa-screwdriver-wrench', 'when' => $railMaintenance],
             ['route' => 'reports.index',         'label' => 'Reports',     'icon' => 'fa-chart-pie',     'when' => (bool) $railUser?->canViewReports()],
+            ['route' => $railGenuiRoute,         'label' => 'AI reports',  'icon' => 'fa-person-chalkboard', 'when' => $railGenui, 'match' => 'ai-reports*'],
         ],
         'CONFIGURATION' => [
             ['route' => 'users.index',              'label' => 'Users',               'icon' => 'fa-user-shield', 'when' => $railAdmin],
@@ -438,9 +447,9 @@
                 @else
                     @php $url = $railHref($item['route']); @endphp
                     <a href="{{ $url ?? '#' }}"
-                       class="shell-navitem {{ $railIsOn($item['route']) ? 'is-active' : '' }} {{ $url ? '' : 'is-disabled' }}"
+                       class="shell-navitem {{ $railIsOn($item['route']) || (! empty($item['match']) && request()->is($item['match'])) ? 'is-active' : '' }} {{ $url ? '' : 'is-disabled' }}"
                        @unless($url) tabindex="-1" aria-disabled="true" title="Coming soon" @endunless
-                       @if($railIsOn($item['route'])) aria-current="page" @endif>
+                       @if($railIsOn($item['route']) || (! empty($item['match']) && request()->is($item['match']))) aria-current="page" @endif>
                         <i class="fa-solid {{ $item['icon'] }}" aria-hidden="true"></i>
                         <span class="shell-navitem-label">{{ $item['label'] }}</span>
                         @if(! $url)
@@ -560,6 +569,11 @@
         <a href="{{ route('reports.index') }}" class="nav-item {{ request()->is('reports*') ? 'active' : '' }}">
             <i class="fa-solid fa-chart-bar nav-icon"></i> Reports
         </a>
+        @if($railGenui)
+        <a href="{{ route($railGenuiRoute) }}" class="nav-item {{ request()->is('ai-reports*') ? 'active' : '' }}">
+            <i class="fa-solid fa-person-chalkboard nav-icon"></i> AI reports
+        </a>
+        @endif
     </div>
     @endif
 

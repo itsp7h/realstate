@@ -1,0 +1,92 @@
+/* GenUI — print document (A4 PDF). Loaded only by the print entry. */
+html, body { margin: 0; background: var(--card-bg); }
+body { display: block !important; min-height: 0; } /* app-core makes body a flex shell */
+body { font-family: var(--font-body); color: var(--text-primary); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+:root { --font-body: 'Poppins', system-ui, sans-serif; --font-display: 'Poppins', system-ui, sans-serif; --font-data: 'Poppins', system-ui, sans-serif; }
+[lang="ar"] { --font-body: 'IBM Plex Sans Arabic', 'Poppins', sans-serif; --font-display: 'IBM Plex Sans Arabic', 'Poppins', sans-serif; }
+
+.gx-print-doc { container: gx / inline-size; display: block; width: 100%; }
+.gx-print-doc .gx-report { padding: 0; max-width: none; }
+.gx-print-doc .gx-surface-card { box-shadow: none; break-inside: avoid; }
+.gx-print-doc .gx-table-scroll { overflow: visible; }
+.gx-print-doc .gx-table-tools, .gx-print-doc .gx-table-foot { display: none; }
+.gx-print-doc .gx-table thead { display: table-header-group; }
+.gx-print-doc .gx-table tr { break-inside: avoid; }
+.gx-print-doc .gx-section-head { break-after: avoid; }
+.gx-print-doc .gx-c-head { break-after: avoid; }
+.gx-print-doc .gx-keep { break-inside: avoid; }
+.gx-print-doc .gx-c:has(.gx-table) { break-inside: auto; }
+.gx-print-doc .gx-break-before { break-before: page; }
+.gx-print-doc .gx-print-hide { display: none; }
+.gx-print-doc details > summary { list-style: none; }
+.gx-print-doc details:not([open]) > :not(summary) { display: block; }
+
+/* cover: the masthead idea at page scale — navy field, one gold rule */
+.gx-cover {
+    display: flex; flex-direction: column; justify-content: space-between;
+    /* No sideways bleed: a cover wider than the page made the document overflow, and in a
+       right-to-left report Chromium then shifted every page sideways. */
+    height: 267mm; box-sizing: border-box; margin: -12mm 0 0; padding: 22mm 12mm 20mm;
+    background: var(--sidebar-bg); color: var(--text-sidebar-active);
+    break-after: page;
+}
+.gx-cover-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.gx-cover-logo { max-height: 18mm; max-width: 60mm; object-fit: contain; }
+.gx-cover-org { margin: 0; font-weight: 600; font-size: 13pt; }
+.gx-cover-conf { margin: 0; display: inline-flex; gap: 6px; align-items: center; color: var(--accent); font-size: 9pt; border: 1px solid var(--accent); border-radius: 99px; padding: 3px 10px; }
+.gx-cover-main { margin-top: auto; margin-bottom: 26mm; }
+.gx-cover-title { margin: 0; font-size: 34pt; font-weight: 600; line-height: 1.08; letter-spacing: -0.02em; max-width: 150mm; }
+.gx-cover-sub { margin: 5mm 0 0; font-size: 13pt; color: var(--text-sidebar); max-width: 140mm; line-height: 1.4; }
+.gx-cover-rule { display: block; width: 46mm; height: 3px; margin-top: 10mm; background: var(--accent); }
+.gx-cover-meta { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 4mm 14mm; margin: 0; padding-top: 6mm; border-top: 1px solid var(--sidebar-active); }
+.gx-cover-meta dt { font-size: 8pt; color: var(--text-sidebar); margin-bottom: 1mm; }
+.gx-cover-meta dd { margin: 0; font-size: 10pt; }
+
+.gx-toc { break-after: page; padding-top: 6mm; }
+.gx-toc h2 { font-size: 18pt; font-weight: 600; margin: 0 0 8mm; }
+.gx-toc ol { margin: 0; padding-inline-start: 6mm; display: grid; gap: 3mm; font-size: 11pt; }
+.gx-toc ol li::marker { color: var(--accent-strong); font-weight: 600; }
+.gx-toc a { color: var(--text-primary); text-decoration: none; }
+
+.gx-watermark { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 0;
+    font-size: 72pt; font-weight: 700; color: color-mix(in srgb, var(--text-primary) 6%, transparent); transform: rotate(-30deg); }
+
+/* ink saver: keep semantics (tones), drop large fills */
+.gx-ink-saver .gx-cover { background: none; color: var(--text-primary); border-bottom: 3px solid var(--accent); height: auto; margin: 0 0 10mm; padding: 0 0 10mm; break-after: auto; }
+.gx-ink-saver .gx-cover-sub, .gx-ink-saver .gx-cover-meta dt { color: var(--text-secondary); }
+.gx-ink-saver .gx-surface-card { background: none; }
+.gx-ink-saver .gx-surface-inverse { background: none; color: var(--text-primary); border: 1px solid var(--card-border); }
+
+/* A4 is ~690px wide: keep the author's columns (the live view's 900px reflow is for screens).
+   Only very narrow spans widen, so a 3-up row becomes 2-up rather than unreadable. */
+.gx-print-doc .gx-node[data-span] { grid-column: span var(--gx-span, var(--gx-auto-span, 12)); }
+.gx-print-doc .gx-node[data-span="sm"] { grid-column: span max(var(--gx-span, 4), 4); }
+.gx-print-doc .gx-grid { gap: 5mm; }
+.gx-print-doc .gx-surface-card { padding: 4.5mm; }
+.gx-print-doc .gx-table table, .gx-print-doc .gx-fin, .gx-print-doc .gx-cmp-table { font-size: 8pt; }
+.gx-print-doc .gx-table td, .gx-print-doc .gx-table th { padding: 5px 7px; }
+.gx-print-doc .gx-kpi-value { font-size: 20pt; }
+.gx-print-doc .gx-kpi-strip { grid-template-columns: repeat(var(--gx-kpi-cols, 4), minmax(0, 1fr)); row-gap: 0; }
+.gx-print-doc .gx-kpi-strip > .gx-kpi:nth-child(odd):not(:first-child) { border-inline-start: 1px solid var(--row-border); padding-inline-start: var(--sp-5); }
+/* Chrome repeats <tfoot> on every page; a total must appear once, after the last row. */
+.gx-print-doc tfoot { display: table-row-group; }
+
+/* ── decks ──────────────────────────────────────────────────────────────── */
+.gx-print-deck { width: 100%; }
+.gx-print-slide { position: relative; overflow: hidden; }
+.gx-print-slide > .gx-slide { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+body:has(.gx-print-deck.is-slides) { margin: 0; padding: 0; }
+.gx-print-deck.is-slides .gx-print-slide { break-after: page; }
+.gx-print-deck.is-slides .gx-print-slide:last-child { break-after: auto; }
+
+.gx-notes-page { break-after: page; padding-top: 2mm; }
+.gx-notes-page:last-child { break-after: auto; }
+.gx-notes-page .gx-print-slide { outline: 1px solid var(--card-border); border-radius: 2px; }
+.gx-notes-page-title {
+    margin: 9mm 0 3mm; padding-top: 3mm;
+    border-top: 2px solid var(--accent);
+    font-size: 13pt; font-weight: 600; color: var(--text-primary);
+}
+.gx-notes-page-text { font-size: 11pt; line-height: 1.6; color: var(--text-primary); max-width: 68ch; }
+.gx-notes-page-text p { margin: 0 0 3mm; }
+.gx-notes-page-text.is-empty { color: var(--text-muted); font-style: italic; }

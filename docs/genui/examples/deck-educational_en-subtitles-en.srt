@@ -1,0 +1,54 @@
+1
+00:00:00,000 --> 00:00:02,500
+Let us start with a definition.
+
+2
+00:00:02,500 --> 00:00:08,952
+A unit counts as occupied when it has an
+active lease, whether or not the tenant
+
+3
+00:00:08,952 --> 00:00:10,000
+has moved in.
+
+4
+00:00:10,600 --> 00:00:15,884
+Before you quote an occupancy figure,
+check three things: the lease dates, the
+
+5
+00:00:15,884 --> 00:00:19,000
+building, and whether a
+unit is only reserved.
+
+6
+00:00:19,600 --> 00:00:23,190
+The most common mistake
+is counting signed leases.
+
+7
+00:00:23,190 --> 00:00:28,000
+A lease that starts next month does
+not make a unit occupied today.
+
+8
+00:00:28,600 --> 00:00:30,179
+Why does this matter?
+
+9
+00:00:30,179 --> 00:00:34,241
+Income each month follows
+the number of active leases.
+
+10
+00:00:34,241 --> 00:00:37,400
+An empty unit shows up here a month later.
+
+11
+00:00:38,000 --> 00:00:39,618
+This is today's figure.
+
+12
+00:00:39,618 --> 00:00:44,400
+With the three checks, you can now
+explain exactly what it includes.

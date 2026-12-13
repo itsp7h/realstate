@@ -1,0 +1,50 @@
+/* GenUI charts. ECharts draws the marks (SVG); this file only sizes the
+   container, lays out small multiples and sets the caption. Colours stay in
+   tokens; the chart module reads them at draw time. */
+
+.gx-chart-fig { margin: 0; position: relative; min-width: 0; }
+
+.gx-chart { width: 100%; min-width: 0; position: relative; }
+.gx-chart > div { max-width: 100%; }
+/* The SVG layer lays itself out from the chart options (which already mirror for RTL);
+   an inherited rtl direction flips text anchors and hides axis labels behind bars. */
+.gx-chart > div:first-child { direction: ltr; }
+.gx-chart.is-drillable { cursor: pointer; }
+
+.gx-chart-caption {
+    margin: 12px 0 0;
+    max-width: 72ch;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+}
+
+/* Small multiples: a quiet grid of equal panels, no inner cards. */
+.gx-sm-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--gx-sm-cols, 3), minmax(0, 1fr));
+    gap: 20px 24px;
+}
+.gx-sm-cell { min-width: 0; }
+.gx-sm-title {
+    margin: 0 0 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.gx-sm-cell.is-highlight .gx-sm-title { color: var(--tone-accent-fg); }
+
+@media (max-width: 720px) {
+    .gx-sm-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+}
+@media (max-width: 420px) {
+    .gx-sm-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media print {
+    .gx-chart-fig { break-inside: avoid; }
+    .gx-chart-caption { color: var(--text-primary); }
+}

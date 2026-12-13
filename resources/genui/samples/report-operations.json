@@ -1,0 +1,86 @@
+{
+  "schema_version": "1.0",
+  "title": "Operations this month",
+  "meta": {
+    "description": "For the operations team: maintenance in flight, leases ending soon and building by building occupancy."
+  },
+  "presentation": {
+    "mode": "drawer",
+    "profile": "operational",
+    "animation": "subtle"
+  },
+  "data": {
+    "requests": {
+      "dataset": "maintenance.requests"
+    },
+    "maint": {
+      "dataset": "maintenance.summary"
+    },
+    "expiries": {
+      "dataset": "leasing.expiries",
+      "params": {
+        "within_days": 90
+      }
+    },
+    "units": {
+      "dataset": "portfolio.units"
+    }
+  },
+  "components": [
+    {
+      "id": "funnel",
+      "type": "funnel_chart",
+      "span": 5,
+      "data_ref": "maint",
+      "title": "Where requests are",
+      "props": {
+        "stage": "status_label",
+        "value": "requests"
+      }
+    },
+    {
+      "id": "board",
+      "type": "kanban_summary",
+      "span": 7,
+      "data_ref": "requests",
+      "title": "Requests by status",
+      "props": {
+        "status_field": "status",
+        "title_field": "job_order",
+        "meta_field": "building"
+      }
+    },
+    {
+      "id": "callout",
+      "type": "callout",
+      "props": {
+        "title": "Stale requests",
+        "text": "Anything open for more than 14 days is flagged; chase the contractor before the tenant chases us.",
+        "tone": "warning"
+      }
+    },
+    {
+      "id": "ending",
+      "type": "gantt_chart",
+      "data_ref": "expiries",
+      "title": "Leases ending in the next 90 days",
+      "props": {
+        "task": "tenant",
+        "start": "end_date",
+        "end": "end_date",
+        "group": "building"
+      }
+    },
+    {
+      "id": "map",
+      "type": "occupancy_map",
+      "data_ref": "units",
+      "title": "Unit status",
+      "props": {
+        "group_field": "building",
+        "label_field": "unit",
+        "status_field": "status"
+      }
+    }
+  ]
+}
