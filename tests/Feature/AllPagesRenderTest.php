@@ -23,6 +23,11 @@ class AllPagesRenderTest extends TestCase
     private const SKIP = [
         'login', 'logout', 'login.preview.1a', 'login.preview.1b',
         'genui.displays.index', // JSON endpoint for the GenUI runtime, not a page
+        // OAuth for AI apps (McpOAuthTest covers them): JSON metadata, a
+        // consent screen that needs a client's signed request to reach, and
+        // the device-code page that is deliberately not offered.
+        'mcp.oauth.protected-resource', 'mcp.oauth.authorization-server',
+        'passport.authorizations.authorize', 'passport.device',
     ];
 
     private function pageRoutes(): array

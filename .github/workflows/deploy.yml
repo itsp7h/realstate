@@ -92,6 +92,12 @@ jobs:
         working-directory: ${{ env.DEPLOY_PATH }}
         run: |
           sudo chown -R actionsrunner:actionsrunner storage bootstrap/cache database
+          # OAuth signing keys for AI apps connected by sign-in (Passport).
+          # storage/ is not synced, so each server keeps its own pair. Made
+          # once and never replaced: new keys would sign every connected app
+          # out. Made before the chmod below, which turns passport:keys' 600
+          # into the 660 php-fpm needs to read them through the group.
+          [ -f storage/oauth-private.key ] || php artisan passport:keys
           # Grids and cards show a ≤800px copy of each photo instead of the
           # 1.5-3 MB original; create any that are missing (older photos, or a
           # failed generation). Reads the DB without writing to it and never

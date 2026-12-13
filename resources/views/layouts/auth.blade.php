@@ -94,6 +94,7 @@
        the card the way the sign-in button does. */
     .auth-actions { margin-top: var(--sp-6); }
 </style>
+@stack('auth-styles')
 </head>
 <body>
 
@@ -112,9 +113,15 @@
         </div>
     </div>
 
+    {{-- A page reached while signed in (the AI consent screen) has no sign-in
+         to go back to, so it may put its own line here instead. --}}
+    @hasSection('auth-footer')
+        @yield('auth-footer')
+    @else
     <div class="auth-back">
         <a href="{{ route('login') }}"><i class="fa-solid fa-arrow-left"></i> Back to sign in</a>
     </div>
+    @endif
 </div>
 
 </body>
