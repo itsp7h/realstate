@@ -17,11 +17,12 @@ return [
 
     // Not '*': any site could then register itself as an "AI client" and have
     // the consent screen send a signed-in user's code to it. Claude's web and
-    // desktop apps return to claude.ai / claude.com; Claude Code and other
-    // local clients use a localhost port. Add more with MCP_REDIRECT_DOMAINS
+    // desktop apps return to claude.ai / claude.com, ChatGPT's custom MCP
+    // connectors to chatgpt.com (chat.openai.com for older ones); Claude Code
+    // and other local clients use a localhost port. Add more with MCP_REDIRECT_DOMAINS
     // (comma-separated origins) — no code change needed.
     'redirect_domains' => array_values(array_filter(array_map('trim', explode(',',
-        (string) env('MCP_REDIRECT_DOMAINS', 'https://claude.ai,https://claude.com,http://localhost,http://127.0.0.1')
+        (string) env('MCP_REDIRECT_DOMAINS', 'https://claude.ai,https://claude.com,https://chatgpt.com,https://chat.openai.com,http://localhost,http://127.0.0.1')
     )))),
 
     /*
