@@ -42,6 +42,13 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // OAuth bearer tokens from AI clients connected to the GenUI MCP
+        // server (routes/ai.php). Nothing else authenticates through it.
+        'api' => [
+            'driver' => 'passport',
+            'provider' => 'users',
+        ],
     ],
 
     /*

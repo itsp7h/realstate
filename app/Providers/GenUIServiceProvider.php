@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Passport\Passport;
 
 class GenUIServiceProvider extends ServiceProvider
 {
@@ -33,6 +34,8 @@ class GenUIServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->configureMcpOAuth();
+
         RateLimiter::for('genui-web', fn (Request $r) => Limit::perMinute(240)->by($r->user()?->id ?: $r->ip()));
         // One tab polls ~40×/min; allow several tabs per user.
         RateLimiter::for('genui-poll', fn (Request $r) => Limit::perMinute(400)->by($r->user()?->id ?: $r->ip()));
@@ -48,5 +51,35 @@ class GenUIServiceProvider extends ServiceProvider
                 $this->app->make(LiveEpochs::class)->bump($model->getTable());
             }
         });
+    }
+
+    /**
+     * OAuth for the GenUI MCP server, so claude.ai and the Claude apps can
+     * connect with a sign-in and a consent screen instead of a pasted token.
+     *
+     * The scope is registered here and not only by Mcp::oauthRoutes() in
+     * routes/ai.php: with routes cached (every deploy runs route:cache) that
+     * file never executes, and Passport would refuse `mcp:use` as unknown.
+     * It is also the default, because a client that asks for no scope at all
+     * would otherwise get a token the MCP endpoint refuses.
+     */
+    private function configureMcpOAuth(): void
+    {
+        Passport::tokensCan(['mcp:use' => 'Use AI reports on your behalf']);
+        Passport::defaultScopes(['mcp:use']);
+
+        // Short-lived access, refreshed silently by the client; a connection
+        // left unused for as long as a personal token lives has to be approved again.
+        Passport::tokensExpireIn(now()->addHours(8));
+        Passport::refreshTokensExpireIn(now()->addDays((int) config('genui.mcp.token_ttl_days', 90)));
+
+        // The device-code flow is not offered (registered clients never get it), so its pages are simply not here.
+        Passport::deviceUserCodeView(fn () => abort(404));
+        Passport::deviceAuthorizationView(fn () => abort(404));
+
+        Passport::authorizationView(fn (array $parameters) => response()->view('genui.oauth.authorize', $parameters + [
+            'allowed' => $this->app->make(Settings::class)->userMayUse($parameters['user'] ?? null),
+            'returnHost' => parse_url((string) ($parameters['request']?->query('redirect_uri') ?? ''), PHP_URL_HOST) ?: null,
+        ]));
     }
 }

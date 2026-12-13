@@ -33,8 +33,8 @@
             <h2 id="gxa-connect-title">Connect an assistant</h2>
             <p>An assistant such as Claude can build reports and presentations from the company records and show them here, in this browser, while you talk to it.</p>
             <ol class="gxa-connect-steps">
-                <li>Name the connection below and choose how long it should last.</li>
-                <li>Copy the server address and access key you are given into the assistant's connector settings.</li>
+                <li>In Claude, add a custom connector and paste the server address below.</li>
+                <li>Sign in here when Claude asks you to, and choose Allow access.</li>
                 <li>Keep this application open in a tab: that tab is where the assistant shows its work.</li>
             </ol>
             <dl>
@@ -44,12 +44,46 @@
         @endif
     </section>
 
+    <div class="table-card">
+        <div class="card-header">
+            <div class="card-header-icon"><i class="fa-solid fa-link"></i></div>
+            <div class="card-header-text">
+                <div class="card-title">Connected apps</div>
+                <div class="card-subtitle">Apps you allowed by signing in. Disconnecting takes effect immediately</div>
+            </div>
+        </div>
+        @if($apps->isEmpty())
+        <div class="empty-state"><i class="fa-solid fa-link"></i>No app is connected by sign-in. Add the server address above to Claude to connect one.</div>
+        @else
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>App</th><th>Connected</th><th>Last renewed</th><th style="text-align:right;">Actions</th></tr></thead>
+                <tbody>
+                    @foreach($apps as $app)
+                    <tr>
+                        <td data-label="App"><div class="gxa-title-cell"><strong>{{ $app->name }}</strong>@if($app->return_host)<span>Returns to {{ $app->return_host }}</span>@endif</div></td>
+                        <td data-label="Connected" style="font-size:12.5px;color:var(--text-muted);white-space:nowrap;">{{ $app->connected_at->format('d M Y') }}</td>
+                        <td data-label="Last renewed" style="font-size:12.5px;color:var(--text-muted);white-space:nowrap;">{{ $app->renewed_at->diffForHumans() }}</td>
+                        <td data-label="Actions" style="text-align:right;">
+                            <form method="POST" action="{{ route('genui.connections.apps.revoke', $app->client_id) }}" onsubmit="return confirm(@js('Disconnect '.$app->name.'? It stops working immediately, and you would have to allow it again to reconnect.'))">
+                                @csrf
+                                <button type="submit" class="btn btn-outline btn-sm"><i class="fa-solid fa-link-slash"></i> Disconnect</button>
+                            </form>
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        @endif
+    </div>
+
     <div class="card">
         <div class="card-header">
             <div class="card-header-icon"><i class="fa-solid fa-key"></i></div>
             <div class="card-header-text">
-                <div class="card-title">New connection</div>
-                <div class="card-subtitle">One per assistant or device, so you can disconnect one without affecting the others</div>
+                <div class="card-title">New access key</div>
+                <div class="card-subtitle">For tools that send a key instead of signing in, such as Claude Code. Make one per tool or device</div>
             </div>
         </div>
         <div class="card-body">
@@ -87,12 +121,12 @@
         <div class="card-header">
             <div class="card-header-icon"><i class="fa-solid fa-plug"></i></div>
             <div class="card-header-text">
-                <div class="card-title">Your connections</div>
+                <div class="card-title">Your access keys</div>
                 <div class="card-subtitle">Disconnecting takes effect immediately</div>
             </div>
         </div>
         @if($tokens->isEmpty())
-        <div class="empty-state"><i class="fa-solid fa-plug"></i>No assistant is connected yet.</div>
+        <div class="empty-state"><i class="fa-solid fa-plug"></i>You haven't made an access key.</div>
         @else
         <div class="table-wrap">
             <table>
@@ -135,18 +169,36 @@
                 <div class="card-subtitle">As an admin you can disconnect any assistant, for example when a key leaks or someone leaves</div>
             </div>
         </div>
-        @if($others->isEmpty())
+        @if($others->isEmpty() && $otherApps->isEmpty())
         <div class="empty-state"><i class="fa-solid fa-users"></i>No one else has an assistant connected.</div>
         @else
         <div class="table-wrap">
             <table>
-                <thead><tr><th>Person</th><th>Name</th><th>Key starts</th><th>Last used</th><th>Expires</th><th style="text-align:right;">Actions</th></tr></thead>
+                <thead><tr><th>Person</th><th>Name</th><th>Connected with</th><th>Last used</th><th>Expires</th><th style="text-align:right;">Actions</th></tr></thead>
                 <tbody>
+                    @foreach($otherApps as $app)
+                    <tr>
+                        <td data-label="Person"><div class="gxa-title-cell"><strong>{{ $app->user?->name ?? 'Removed user' }}</strong><span>{{ $app->user?->email }}</span></div></td>
+                        <td data-label="Name">{{ $app->name }}</td>
+                        <td data-label="Connected with" style="font-size:12.5px;color:var(--text-secondary);">Sign-in{{ $app->return_host ? ', returns to '.$app->return_host : '' }}</td>
+                        <td data-label="Last used" style="font-size:12.5px;color:var(--text-muted);white-space:nowrap;">{{ $app->renewed_at->diffForHumans() }}</td>
+                        <td data-label="Expires" style="font-size:12.5px;color:var(--text-muted);white-space:nowrap;">Renews while used</td>
+                        <td data-label="Actions" style="text-align:right;">
+                            @if($app->user)
+                            <form method="POST" action="{{ route('genui.connections.apps.revoke', $app->client_id) }}" onsubmit="return confirm(@js('Disconnect '.$app->name.' for '.$app->user->name.'? Their assistant stops working immediately.'))">
+                                @csrf
+                                <input type="hidden" name="user_id" value="{{ $app->user->id }}">
+                                <button type="submit" class="btn btn-outline btn-sm"><i class="fa-solid fa-link-slash"></i> Disconnect</button>
+                            </form>
+                            @endif
+                        </td>
+                    </tr>
+                    @endforeach
                     @foreach($others as $t)
                     <tr>
                         <td data-label="Person"><div class="gxa-title-cell"><strong>{{ $t->user?->name ?? 'Removed user' }}</strong><span>{{ $t->user?->email }}</span></div></td>
                         <td data-label="Name">{{ $t->name }}</td>
-                        <td data-label="Key starts"><code style="font-size:12px;color:var(--text-secondary);">{{ $t->prefix }}…</code></td>
+                        <td data-label="Connected with"><code style="font-size:12px;color:var(--text-secondary);">{{ $t->prefix }}…</code></td>
                         <td data-label="Last used" style="font-size:12.5px;color:var(--text-muted);white-space:nowrap;">{{ $t->last_used_at?->diffForHumans() ?? 'Never' }}</td>
                         <td data-label="Expires" style="font-size:12.5px;color:var(--text-muted);white-space:nowrap;">{{ $t->expires_at?->format('d M Y') ?? 'Never' }}</td>
                         <td data-label="Actions" style="text-align:right;">
