@@ -76,8 +76,12 @@ class RestrictScopedRoles
         ],
     ];
 
-    /** AI reports pages and the browser runtime's display/rendering calls. Admin-only pages keep `role:admin`. */
-    private const AI_REPORTS = ['ai-reports', 'ai-reports/*', 'genui/*'];
+    /**
+     * AI reports pages, the browser runtime's display/rendering calls, and the
+     * consent screen for connecting an AI client over OAuth (approve and
+     * cancel both post back to oauth/authorize). Admin-only pages keep `role:admin`.
+     */
+    private const AI_REPORTS = ['ai-reports', 'ai-reports/*', 'genui/*', 'oauth/authorize'];
 
     /**
      * What a refused account is told, per role — the message names the slice

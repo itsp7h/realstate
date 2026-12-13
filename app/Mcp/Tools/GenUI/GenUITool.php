@@ -118,10 +118,15 @@ abstract class GenUITool extends Tool
         return $doc;
     }
 
+    /** The connected client: a GenUI token's name, or the OAuth client's name. */
     protected function clientName(): ?string
     {
         $token = request()?->attributes->get('genui_token');
+        if ($token instanceof AccessToken) {
+            return $token->name;
+        }
+        $name = request()?->attributes->get('genui_client_name');
 
-        return $token instanceof AccessToken ? $token->name : null;
+        return is_string($name) && $name !== '' ? $name : null;
     }
 }
