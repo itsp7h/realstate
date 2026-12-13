@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.0",
+  "title": "ملخص المحفظة",
+  "meta": {
+    "language": "ar",
+    "description": "نسخة عربية من اليمين إلى اليسار: الإشغال والإيرادات حسب المبنى."
+  },
+  "presentation": {
+    "mode": "modal",
+    "profile": "executive",
+    "animation": "professional"
+  },
+  "data": {
+    "overview": {
+      "dataset": "portfolio.overview"
+    },
+    "byBuilding": {
+      "dataset": "finance.pnl_by_building"
+    },
+    "buildings": {
+      "dataset": "portfolio.occupancy_by_building"
+    }
+  },
+  "components": [
+    {
+      "id": "big",
+      "type": "big_number",
+      "span": 4,
+      "data_ref": "overview",
+      "props": {
+        "value": "occupancy_pct",
+        "label": "نسبة الإشغال",
+        "format": "percent"
+      }
+    },
+    {
+      "id": "ring",
+      "type": "progress_ring",
+      "span": 4,
+      "data_ref": "overview",
+      "props": {
+        "value": "occupied_units",
+        "max": "units",
+        "label": "الوحدات المشغولة"
+      }
+    },
+    {
+      "id": "rent",
+      "type": "big_number",
+      "span": 4,
+      "data_ref": "overview",
+      "props": {
+        "value": "contracted_monthly_rent",
+        "label": "الإيجار الشهري",
+        "format": "money"
+      }
+    },
+    {
+      "id": "bars",
+      "type": "horizontal_bar_chart",
+      "span": 7,
+      "data_ref": "byBuilding",
+      "title": "صافي الربح حسب المبنى",
+      "props": {
+        "x": "building",
+        "y": "net_profit",
+        "sort": "desc"
+      }
+    },
+    {
+      "id": "pie",
+      "type": "donut_chart",
+      "span": 5,
+      "data_ref": "buildings",
+      "title": "توزيع الوحدات المشغولة",
+      "props": {
+        "category": "building",
+        "value": "occupied_units",
+        "center_label": "وحدة"
+      }
+    },
+    {
+      "id": "table",
+      "type": "data_table",
+      "data_ref": "buildings",
+      "props": {
+        "columns": [
+          {
+            "key": "building"
+          },
+          {
+            "key": "units"
+          },
+          {
+            "key": "occupied_units"
+          },
+          {
+            "key": "occupancy_pct"
+          }
+        ],
+        "totals": [
+          "units",
+          "occupied_units"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "schema_version": "1.0",
+  "title": "Portfolio at a glance",
+  "meta": {
+    "description": "One screen for the board: where occupancy and income stand, and what needs a decision."
+  },
+  "presentation": {
+    "mode": "modal",
+    "profile": "executive",
+    "animation": "professional"
+  },
+  "data": {
+    "overview": {
+      "dataset": "portfolio.overview"
+    },
+    "buildings": {
+      "dataset": "portfolio.occupancy_by_building"
+    },
+    "monthly": {
+      "dataset": "finance.pnl_monthly",
+      "params": {
+        "year": 2026
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "summary",
+      "type": "executive_summary",
+      "props": {
+        "headline": "Occupancy is steady and rent is contracted well ahead",
+        "points": [
+          "Two buildings carry most of the vacancy",
+          "Income stayed above expenses every month"
+        ],
+        "verdict": {
+          "label": "On track",
+          "tone": "positive"
+        }
+      }
+    },
+    {
+      "id": "kpis",
+      "type": "kpi_grid",
+      "data_ref": "overview",
+      "props": {
+        "items": [
+          {
+            "value": "occupancy_pct",
+            "label": "Occupancy",
+            "format": "percent"
+          },
+          {
+            "value": "active_leases",
+            "label": "Active leases"
+          },
+          {
+            "value": "contracted_monthly_rent",
+            "label": "Rent per month",
+            "format": "money"
+          },
+          {
+            "value": "leases_expiring_30d",
+            "label": "Expiring in 30 days"
+          }
+        ]
+      }
+    },
+    {
+      "id": "trend",
+      "type": "area_chart",
+      "span": 8,
+      "data_ref": "monthly",
+      "title": "Income and expenses, 2026",
+      "props": {
+        "x": "month_label",
+        "series": [
+          {
+            "key": "income",
+            "label": "Income"
+          },
+          {
+            "key": "expenses",
+            "label": "Expenses"
+          }
+        ],
+        "caption": "Income held above expenses all year."
+      }
+    },
+    {
+      "id": "occ",
+      "type": "ranked_list",
+      "span": 4,
+      "data_ref": "buildings",
+      "title": "Occupancy by building",
+      "props": {
+        "label_field": "building",
+        "value_field": "occupancy_pct",
+        "format": "percent",
+        "show_bar": true
+      }
+    },
+    {
+      "id": "next",
+      "type": "call_to_action",
+      "props": {
+        "headline": "Decisions for this meeting",
+        "actions": [
+          {
+            "label": "Approve the renewal programme",
+            "owner": "Board",
+            "due": "Today"
+          },
+          {
+            "label": "Target the two emptiest buildings",
+            "owner": "Leasing",
+            "due": "Q1"
+          }
+        ]
+      }
+    }
+  ]
+}

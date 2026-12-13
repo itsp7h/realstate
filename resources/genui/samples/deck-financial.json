@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "kind": "deck",
+  "meta": { "title": "Twelve months of income", "description": "Financial: results first, then the drivers and the risks to collection.", "language": "en", "audience": "Finance committee" },
+  "design": { "profile": "financial_review", "branding": "organization", "density": "balanced" },
+  "settings": { "aspect_ratio": "16:9", "transition": "slide" },
+  "data": {
+    "overview": { "dataset": "portfolio.overview" },
+    "monthly": { "dataset": "finance.pnl_monthly", "params": { "year": 2026 } },
+    "byBuilding": { "dataset": "finance.pnl_by_building" }
+  },
+  "slides": [
+    { "id": "open", "title": "Opening", "role": "opening", "elements": [
+      { "id": "t", "type": "presentation_title", "frame": { "x": 0.08, "y": 0.2, "w": 0.8, "h": 0.6 }, "props": { "eyebrow": "Finance committee", "title": "Twelve months of income", "subtitle": "Results, drivers and collection risk" } } ] },
+    { "id": "kpis", "title": "Headline", "role": "content", "layout": { "type": "grid", "columns": 12, "rows": 8 }, "elements": [
+      { "id": "h", "type": "text_block", "area": { "col": 1, "row": 1, "col_span": 12 }, "props": { "text": "Contracted rent covers the year ahead", "size": "xl", "weight": "bold", "font": "display" } },
+      { "id": "k", "type": "kpi_grid", "data_ref": "overview", "area": { "col": 1, "row": 2, "col_span": 12, "row_span": 2 }, "props": { "items": [
+        { "value": "contracted_monthly_rent", "label": "Rent per month", "format": "money" }, { "value": "contracted_annual_rent", "label": "Rent per year", "format": "money" }, { "value": "active_leases", "label": "Active leases" } ] } },
+      { "id": "c", "type": "combination_chart", "data_ref": "monthly", "area": { "col": 1, "row": 4, "col_span": 12, "row_span": 5 }, "props": { "x": "month_label", "series": [{ "key": "income", "label": "Income", "kind": "bar" }, { "key": "profit", "label": "Profit", "kind": "line" }] } } ] },
+    { "id": "buildings", "title": "By building", "role": "content", "elements": [
+      { "id": "h", "type": "text_block", "frame": { "x": 0.058, "y": 0.07, "w": 0.88, "h": 0.1 }, "props": { "text": "Two buildings earn most of the profit", "size": "xl", "weight": "bold", "font": "display" } },
+      { "id": "b", "type": "horizontal_bar_chart", "data_ref": "byBuilding", "frame": { "x": 0.058, "y": 0.22, "w": 0.55, "h": 0.64 }, "props": { "x": "building", "y": "net_profit", "sort": "desc" } },
+      { "id": "d", "type": "donut_chart", "data_ref": "byBuilding", "frame": { "x": 0.64, "y": 0.22, "w": 0.3, "h": 0.64 }, "props": { "category": "building", "value": "total_revenue", "center_label": "Revenue" } } ],
+      "notes": "The donut shows revenue share; the bars show what is left after expenses." }
+  ]
+}

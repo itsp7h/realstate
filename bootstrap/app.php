@@ -10,12 +10,18 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function (): void {
+            // TAKEONE GenUI: display sessions, rendering, exports, library.
+            \Illuminate\Support\Facades\Route::middleware('web')->group(base_path('routes/genui.php'));
+        },
     )
     ->withSchedule(function (Schedule $schedule): void {
         $schedule->command('invoices:send-overdue-reminders')->dailyAt('08:00');
         // Weekly rather than daily: a lease ending in three weeks is not news
         // every morning, and a digest nobody reads is the same as no watch.
         $schedule->command('leases:report-expiring')->weeklyOn(1, '08:15');
+        // AI reports retention: expired downloads, their snapshots, stale screens, old activity.
+        $schedule->command('genui:prune')->dailyAt('03:30');
     })
     ->withMiddleware(function (Middleware $middleware): void {
         // The app sits behind a reverse proxy (rs.p7h.me terminates HTTPS,
@@ -28,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureUserHasRole::class,
+            'genui' => \App\Http\Middleware\EnsureGenUIAccess::class,
         ]);
 
         // Appended to the WEB GROUP, not the global stack, and the difference
