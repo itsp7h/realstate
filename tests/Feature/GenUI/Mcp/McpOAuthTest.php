@@ -143,6 +143,10 @@ class McpOAuthTest extends TestCase
         $this->register('https://claude.com/api/mcp/auth_callback')->assertCreated();
         $this->register('http://localhost:33418/callback', 'Claude Code')->assertCreated();
         $this->register('http://127.0.0.1:6274/oauth/callback')->assertCreated();
+        // ChatGPT's custom MCP connectors ("Some app settings were rejected" when refused).
+        $this->register('https://chatgpt.com/connector_platform_oauth_redirect', 'ChatGPT')->assertCreated();
+        $this->register('https://chat.openai.com/aip/g-123/oauth/callback', 'ChatGPT')->assertCreated();
+        $this->register('https://chatgpt.com.evil.example/cb')->assertStatus(400);
 
         $this->register('https://evil.example/callback')->assertStatus(400)->assertJsonPath('error', 'invalid_redirect_uri');
         // A look-alike host that merely starts with an allowed name.
