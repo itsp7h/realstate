@@ -61,6 +61,7 @@ Route::middleware(['auth', 'genui'])->prefix('ai-reports')->name('genui.')->wher
     Route::post('/connections/apps/{client}/revoke', [ConnectionsController::class, 'revokeApp'])->where('client', '[0-9a-zA-Z\-]{1,64}')->name('connections.apps.revoke');
     Route::get('/displays', [ConnectionsController::class, 'displays'])->name('connections.displays');
     Route::get('/{document}', [LibraryController::class, 'show'])->name('library.show');
+    Route::get('/{document}/view', [LibraryController::class, 'view'])->name('library.view');
     Route::post('/{document}/duplicate', [LibraryController::class, 'duplicate'])->name('library.duplicate');
     Route::post('/{document}/favorite', [LibraryController::class, 'favorite'])->name('library.favorite');
     Route::delete('/{document}', [LibraryController::class, 'destroy'])->name('library.destroy');

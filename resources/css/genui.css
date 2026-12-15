@@ -502,11 +502,96 @@ td.gx-tone-neutral.is-toned { color: inherit; font-weight: 400; }
 .gx-compare-col { background: var(--page-canvas); min-width: 0; }
 .gx-compare-title { margin: 0; padding: var(--sp-4) var(--sp-8) 0; font-weight: 600; }
 
-/* ── A4 view (on-screen page simulation; the PDF engine paginates) ──────── */
-.gx-a4-stage { padding: var(--sp-8) var(--sp-4); background: var(--page-bg-alt); min-height: 100%; }
-.gx-a4-page { width: 210mm; max-width: 100%; margin-inline: auto; background: var(--card-bg); box-shadow: var(--shadow-md); container: gx / inline-size; }
-.gx-a4-page .gx-report { padding: 16mm 14mm; }
-.gx-a4-page .gx-surface-card { box-shadow: none; }
+/* ── report tab: the sheet is the whole window ──────────────────────────── */
+.gx-overlay[data-mode="page"] { padding: 0; background: var(--page-canvas); }
+.gx-overlay[data-mode="page"] .gx-sheet { width: 100%; border-radius: 0; box-shadow: none; }
+
+/* ── A4 pages ───────────────────────────────────────────────────────────────
+   The report as it prints: white A4 sheets (paper is white in either theme,
+   so the view switches the app to light while it is open) on a cool desk,
+   each with a running footer. paginate.js fills the sheets; sizes are in mm
+   and must match SHEET there. */
+.gx-a4-stage {
+    position: relative; min-height: 100%;
+    padding: 10mm var(--sp-4) 18mm;
+    background: #DFE4EC;
+}
+.gx-a4-pages { display: flex; flex-direction: column; align-items: center; gap: 8mm; }
+.gx-a4-page {
+    position: relative; flex: none; box-sizing: border-box;
+    width: 210mm; height: 297mm; padding: 16mm 14mm 20mm;
+    background: #FFFFFF; color: var(--text-primary);
+    box-shadow: 0 1px 2px rgba(11,17,32,0.10), 0 12px 28px -8px rgba(11,17,32,0.22);
+    container: gx / inline-size;
+    page: gx-a4;
+}
+.gx-a4-content { height: 100%; overflow: hidden; display: flow-root; }
+.gx-a4-measure { position: absolute; top: 0; inset-inline-start: 0; height: auto; visibility: hidden; pointer-events: none; }
+.gx-a4-foot {
+    position: absolute; inset-inline: 14mm; bottom: 9mm;
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8mm;
+    padding-top: 2.5mm; border-top: 1px solid var(--card-border);
+    font-size: 8pt; line-height: 1.3; color: var(--text-muted);
+}
+.gx-a4-foot-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gx-a4-foot-page { flex: none; font-variant-numeric: tabular-nums; }
+
+/* Page one opens like the printed cover's title, at page scale: title, facts, one gold rule. */
+.gx-a4-title { margin: 0 0 7mm; }
+.gx-a4-title h1 { margin: 0; font-family: var(--font-display); font-size: 21pt; font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; text-wrap: balance; max-width: 150mm; }
+.gx-a4-title-sub { margin: 2.5mm 0 0; font-size: 10.5pt; line-height: 1.45; color: var(--text-secondary); max-width: 140mm; }
+.gx-a4-title-facts { display: flex; flex-wrap: wrap; gap: 1mm 6mm; margin: 3mm 0 0; font-size: 8.5pt; color: var(--text-muted); }
+.gx-a4-title-rule { display: block; width: 46mm; height: 3px; margin-top: 5mm; background: var(--accent); }
+
+/* Inside a sheet the report keeps the author's columns, as the PDF does (A4 is ~690px wide). */
+.gx-a4-page .gx-report { padding: 0; max-width: none; }
+.gx-a4-page .gx-node[data-span] { grid-column: span var(--gx-span, var(--gx-auto-span, 12)); }
+.gx-a4-page .gx-node[data-span="sm"] { grid-column: span max(var(--gx-span, 4), 4); }
+.gx-a4-page .gx-grid { gap: 5mm; }
+.gx-a4-page .gx-surface-card { box-shadow: none; padding: 4.5mm; }
+.gx-a4-page .gx-table-scroll { overflow: visible; }
+.gx-a4-page .gx-table-tools, .gx-a4-page .gx-table-foot { display: none; }
+.gx-a4-page .gx-table table, .gx-a4-page .gx-fin, .gx-a4-page .gx-cmp-table { font-size: 8pt; }
+.gx-a4-page .gx-table td, .gx-a4-page .gx-table th { padding: 5px 7px; }
+.gx-a4-page .gx-kpi-value { font-size: 20pt; }
+.gx-a4-page .gx-kpi-strip { grid-template-columns: repeat(var(--gx-kpi-cols, 4), minmax(0, 1fr)); row-gap: 0; }
+.gx-a4-page .gx-print-hide { display: none; }
+.gx-a4-page tfoot { display: table-row-group; }
+/* A table carried over from the page before says so under its title. */
+.gx-a4-page .gx-c-head.is-continued .gx-c-title::after { content: " (continued)"; font-weight: 400; color: var(--text-muted); }
+.gx-a4-page .gx-c-head.is-continued .gx-c-sub { display: none; }
+
+/* ── "Open report" card: when the browser blocks the report's new tab ───── */
+.gx-offers {
+    position: fixed; inset-inline-end: var(--sp-6); bottom: var(--sp-6); z-index: var(--z-modal);
+    display: grid; gap: var(--sp-3); width: min(380px, calc(100vw - 2 * var(--sp-4)));
+}
+.gx-offer {
+    position: relative; display: grid; grid-template-columns: auto 1fr; gap: var(--sp-3);
+    padding: var(--sp-4) var(--sp-10) var(--sp-4) var(--sp-4);
+    border-radius: var(--radius-md, 14px); border-top: 3px solid var(--accent);
+    background: var(--sidebar-bg); color: var(--text-sidebar-active);
+    box-shadow: var(--shadow-lg); font-family: var(--font-body);
+    animation: gx-rise 360ms var(--ease-out) both;
+}
+.gx-offer-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--sidebar-active); color: var(--accent); }
+.gx-offer-text { min-width: 0; }
+.gx-offer-title { margin: 0; font-weight: 600; font-size: var(--fs-sm); line-height: 1.35; overflow-wrap: anywhere; }
+.gx-offer-note { margin: var(--sp-1) 0 var(--sp-3); font-size: var(--fs-xs); line-height: 1.45; color: var(--text-sidebar); }
+.gx-offer-open {
+    display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px;
+    border-radius: var(--radius-pill); background: var(--accent-gradient); color: var(--on-accent);
+    font-size: var(--fs-sm); font-weight: 600; text-decoration: none;
+}
+.gx-offer-open:hover { box-shadow: var(--accent-lift); }
+.gx-offer-open:focus-visible, .gx-offer-close:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
+.gx-offer-close {
+    position: absolute; top: var(--sp-2); inset-inline-end: var(--sp-2);
+    display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px;
+    background: none; color: var(--text-sidebar); cursor: pointer;
+}
+.gx-offer-close:hover { background: var(--sidebar-hover); color: var(--text-sidebar-active); }
+@media (max-width: 768px) { .gx-offers { inset-inline: var(--sp-4); bottom: var(--sp-4); width: auto; } }
 
 /* ── mobile: the sheet becomes full-height ──────────────────────────────── */
 @media (max-width: 768px) {
@@ -521,7 +606,7 @@ td.gx-tone-neutral.is-toned { color: inherit; font-weight: 400; }
 
 /* ── reduced motion ─────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-    .gx-overlay, .gx-overlay *, .gx-drill { animation: none !important; transition: none !important; }
+    .gx-overlay, .gx-overlay *, .gx-drill, .gx-offer { animation: none !important; transition: none !important; }
 }
 
 /* ── print: only the open report, as a document ─────────────────────────── */
@@ -531,13 +616,19 @@ td.gx-tone-neutral.is-toned { color: inherit; font-weight: 400; }
     html.gx-printing .gx-sheet { width: auto; height: auto; box-shadow: none; border-radius: 0; overflow: visible; display: block; }
     html.gx-printing .gx-tools, html.gx-printing .gx-table-tools, html.gx-printing .gx-table-foot, html.gx-printing .gx-drill { display: none !important; }
     html.gx-printing .gx-body { overflow: visible; }
+    /* A4 pages print one sheet per page, exactly as laid out on screen. */
+    html.gx-printing .gx-overlay[data-view="a4"] .gx-mast { display: none; }
     html.gx-printing .gx-a4-stage { padding: 0; background: none; }
-    html.gx-printing .gx-a4-page { width: auto; box-shadow: none; }
+    html.gx-printing .gx-a4-pages { display: block; zoom: 1 !important; }
+    html.gx-printing .gx-a4-page { height: 296.5mm; box-shadow: none; break-after: page; }
+    html.gx-printing .gx-a4-page:last-child { break-after: auto; }
+    html.gx-printing .gx-offers { display: none; }
     html.gx-printing .gx-mast { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .gx-keep { break-inside: avoid; }
     .gx-break-before { break-before: page; }
     .gx-print-hide { display: none !important; }
     @page { size: A4; margin: 12mm; }
+    @page gx-a4 { size: A4; margin: 0; }
 }
 
 /* Narrow sheets: tables scroll sideways instead of wrapping every name. */

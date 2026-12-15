@@ -3,6 +3,7 @@
      Pass $items as an array; each entry is one of:
 
        ['label' => 'View',  'icon' => 'fa-eye',   'url'    => route(...)]
+       (a 'url' entry may add 'target' => 'name' to open in another tab)
        ['label' => 'PDF',   'icon' => 'fa-file-pdf', 'onclick' => "fn('x')"]
        ['label' => 'Delete','icon' => 'fa-trash', 'action' => route(...),
         'method' => 'DELETE', 'confirm' => 'Delete X?', 'tone' => 'danger']
@@ -50,7 +51,7 @@
                 </button>
             @else
                 <a class="row-menu-item {{ ($item['tone'] ?? '') === 'danger' ? 'is-danger' : '' }}"
-                   href="{{ $item['url'] }}">
+                   href="{{ $item['url'] }}"@isset($item['target']) target="{{ $item['target'] }}"@endisset>
                     <i class="fa-solid {{ $item['icon'] ?? 'fa-circle' }}" aria-hidden="true"></i>
                     {{ $item['label'] }}
                 </a>

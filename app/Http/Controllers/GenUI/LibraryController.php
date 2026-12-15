@@ -8,6 +8,7 @@ use App\GenUI\Publishing\ExportService;
 use App\GenUI\Support\Audit;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GenUI\LibraryIndexRequest;
+use App\Http\Requests\GenUI\ReportPageRequest;
 use App\Models\GenUI\Document;
 use App\Models\GenUI\Snapshot;
 use Illuminate\Http\RedirectResponse;
@@ -49,6 +50,28 @@ class LibraryController extends Controller
             'exports' => $document->exports()->where('user_id', $request->user()->id)->latest()->limit(10)->get(),
             'showingOn' => array_map(fn ($d) => $d->name, app(DisplayService::class)->showing($request->user(), $document)),
             'exportFormats' => ExportService::FORMATS,
+        ]);
+    }
+
+    /**
+     * A report on its own browser tab. The page is a shell: the GenUI runtime
+     * renders the report into it and registers the tab as a display, so the
+     * assistant's follow-ups for this report land here.
+     */
+    public function view(ReportPageRequest $request, Document $document): View
+    {
+        $this->authorizeOwner($request, $document);
+        $q = $request->validated();
+        if (! empty($q['snapshot'])) {
+            abort_unless(Snapshot::where('document_id', $document->id)->whereKey($q['snapshot'])->exists(), 404);
+        }
+
+        return view('genui.report.page', [
+            'document' => $document,
+            'version' => isset($q['version']) ? (int) $q['version'] : null,
+            'snapshot' => $q['snapshot'] ?? null,
+            'view' => $q['view'] ?? null,
+            'enabled' => app(\App\GenUI\Support\Frontend::class)->enabledFor($request->user()),
         ]);
     }
 

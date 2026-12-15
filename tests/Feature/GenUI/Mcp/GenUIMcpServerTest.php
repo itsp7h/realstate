@@ -167,6 +167,30 @@ class GenUIMcpServerTest extends TestCase
         $this->assertSame('rendered', $status['recent_display_events'][0]['delivery']);
     }
 
+    public function test_presenting_a_report_again_goes_to_the_tab_already_showing_it(): void
+    {
+        $svc = app(DisplayService::class);
+        $desk = $this->onlineDisplay();
+        [, $first] = $this->tool('genui_present', ['definition' => $this->sampleReport(), 'wait' => false]);
+        $this->assertSame('Office desktop', $first['display']['name']);
+        $polled = $svc->poll($desk, 0);
+        // The browser opens the report in its own tab and needs its title for the "Open report" card.
+        $this->assertSame($first['title'], $polled['events'][0]['payload']['title']);
+
+        // The report's own tab registers and says it is showing the report.
+        [$tab] = $svc->register($this->user, ['name' => 'Report: sample', 'make_default' => false]);
+        $svc->poll($tab, 0, ['context' => ['presentations' => [['document_id' => $first['document_id'], 'version' => 1]]]]);
+
+        [, $again] = $this->tool('genui_present', ['document_id' => $first['document_id'], 'wait' => false]);
+        $this->assertSame('Report: sample', $again['display']['name']);
+
+        // Naming a display still wins, and a different report still goes to the default display.
+        [, $named] = $this->tool('genui_present', ['document_id' => $first['document_id'], 'display' => 'Office desktop', 'wait' => false]);
+        $this->assertSame('Office desktop', $named['display']['name']);
+        [, $other] = $this->tool('genui_present', ['definition' => $this->sampleReport(), 'wait' => false]);
+        $this->assertSame('Office desktop', $other['display']['name']);
+    }
+
     public function test_update_with_operations_bumps_version_and_pushes_to_showing_display(): void
     {
         $display = $this->onlineDisplay();

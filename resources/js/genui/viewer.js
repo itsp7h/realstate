@@ -1,4 +1,5 @@
-// The presentation surface: one sheet per open report, rising over the app.
+// The presentation surface: one sheet per open report, rising over the app —
+// or, on a report's own browser tab ("page" mode), filling that tab.
 // Holds the masthead (with read-only labels for the filters the assistant set), toolbar and report body, and answers every
 // display event the AI can send (update, highlight, filters, resize…).
 
@@ -7,6 +8,8 @@ import { api, routes } from './api.js';
 import { createContext, renderReport } from './render.js';
 import { openDrill } from './drill.js';
 import { DeckView } from './deck.js';
+import { expandForPrint } from './printdef.js';
+import { paginate, SHEET } from './paginate.js';
 
 const EXPORT_LABELS = {
     pdf: ['file-pdf', 'PDF document (A4)'],
@@ -29,8 +32,9 @@ function exportLabels(kind) {
 const STORE = 'genui.presentations';
 
 export class Viewer {
-    constructor(runtime) {
+    constructor(runtime, { page = null } = {}) {
         this.runtime = runtime;
+        this.page = page; // document id this tab was opened for, or null on an ordinary app page
         this.open = new Map(); // document_id → Presentation
         this.dock = null;
         this.interactions = [];
@@ -45,7 +49,7 @@ export class Viewer {
             this.open.set(id, p);
         }
         const opts = ev.payload || {};
-        await p.load(ev.version, { mode: opts.mode, view: opts.view, animate: !restoring, size: opts.size, filters: opts.filters, snapshot: opts.snapshot });
+        await p.load(ev.version, { mode: this.page === id ? 'page' : opts.mode, view: opts.view, animate: !restoring, size: opts.size, filters: opts.filters, snapshot: opts.snapshot });
         this.focusOnly(p);
         this.persist();
         return p.diagnostics();
@@ -125,6 +129,7 @@ export class Viewer {
     }
 
     persist() {
+        if (this.page) return; // a report tab reopens from its own address, not from saved state
         try {
             sessionStorage.setItem(STORE, JSON.stringify([...this.open.values()].map((p) => ({
                 document_id: p.id, version: p.version, view: p.view, size: p.size, minimized: p.minimized, filters: p.filters, snapshot: p.snapshotId || null,
@@ -191,7 +196,7 @@ class Presentation {
         this.version = payload.version;
         const pres = payload.definition?.presentation || {};
         if (!keepState) {
-            this.mode = mode || pres.mode || 'modal';
+            this.mode = this.viewer.page === this.id ? 'page' : (mode || pres.mode || 'modal');
             this.size = size || pres.size || 'standard';
             this.view = payload.document?.kind === 'deck'
                 ? (view === 'player' ? 'player' : 'slides')
@@ -222,12 +227,13 @@ class Presentation {
         const fresh = !this.el;
         if (fresh) {
             this.el = h('div', { class: 'gx-overlay', dataset: { gxDoc: this.id } });
-            this.el.addEventListener('mousedown', (e) => { if (e.target === this.el && this.mode !== 'fullscreen') this.minimize(); });
+            this.el.addEventListener('mousedown', (e) => { if (e.target === this.el && this.mode !== 'fullscreen' && this.mode !== 'page') this.minimize(); });
             this.el.addEventListener('keydown', (e) => this.onKey(e));
             document.body.append(this.el);
         }
         this.el.dataset.mode = this.mode;
         this.el.dataset.size = this.size;
+        this.el.dataset.view = this.view;
         this.applyTheme();
         this.el.classList.toggle('is-entering', fresh && animate);
         this.el.hidden = false;
@@ -280,27 +286,29 @@ class Presentation {
 
     toolbar() {
         const btn = (ic, label, fn, extra = {}) => h('button', { type: 'button', class: 'gx-tool', title: label, 'aria-label': label, onclick: fn, ...extra }, icon(ic));
+        // On its own tab the report already fills the window: no enlarge or minimise, and close closes the tab.
+        const page = this.mode === 'page';
         if (this.kind === 'deck') {
             return h('div', { class: 'gx-tools', role: 'toolbar', 'aria-label': 'Presentation actions' },
                 h('button', { type: 'button', class: 'gx-present-btn', onclick: () => this.setView('player') }, icon('play'), 'Present'),
                 this.exportControl(),
-                btn(this.size === 'full' ? 'compress' : 'expand', this.size === 'full' ? 'Exit full screen' : 'Enlarge', () => this.setSize(this.size === 'full' ? 'standard' : 'full')),
-                btn('window-minimize', 'Minimise', () => this.minimize()),
-                btn('xmark', 'Close presentation', () => this.close(), { class: 'gx-tool is-close' }));
+                page ? null : btn(this.size === 'full' ? 'compress' : 'expand', this.size === 'full' ? 'Exit full screen' : 'Enlarge', () => this.setSize(this.size === 'full' ? 'standard' : 'full')),
+                page ? null : btn('window-minimize', 'Minimise', () => this.minimize()),
+                btn('xmark', page ? 'Close tab' : 'Close presentation', () => this.close(), { class: 'gx-tool is-close' }));
         }
         const sizeIc = { standard: 'expand', large: 'up-right-and-down-left-from-center', full: 'compress' }[this.size] || 'expand';
         return h('div', { class: 'gx-tools', role: 'toolbar', 'aria-label': 'Report actions' },
             h('div', { class: 'gx-seg', role: 'group', 'aria-label': 'View' },
                 h('button', { type: 'button', class: 'gx-seg-btn', 'aria-pressed': this.view === 'live' ? 'true' : 'false', onclick: () => this.setView('live') }, 'Interactive'),
-                h('button', { type: 'button', class: 'gx-seg-btn', 'aria-pressed': this.view === 'a4' ? 'true' : 'false', onclick: () => this.setView('a4') }, 'A4 page')),
+                h('button', { type: 'button', class: 'gx-seg-btn', 'aria-pressed': this.view === 'a4' ? 'true' : 'false', onclick: () => this.setView('a4') }, 'A4 pages')),
             this.payload?.as_shown
                 ? btn('rotate-right', 'Show today’s figures', () => this.showToday())
                 : btn('rotate-right', 'Refresh data', () => this.refreshData()),
             this.exportControl(),
             btn('print', 'Print', () => this.print()),
-            btn(sizeIc, this.size === 'full' ? 'Exit full screen' : 'Enlarge', () => this.setSize(this.size === 'full' ? 'standard' : this.size === 'standard' ? 'large' : 'full')),
-            btn('window-minimize', 'Minimise', () => this.minimize()),
-            btn('xmark', 'Close report', () => this.close(), { class: 'gx-tool is-close' }));
+            page ? null : btn(sizeIc, this.size === 'full' ? 'Exit full screen' : 'Enlarge', () => this.setSize(this.size === 'full' ? 'standard' : this.size === 'standard' ? 'large' : 'full')),
+            page ? null : btn('window-minimize', 'Minimise', () => this.minimize()),
+            btn('xmark', page ? 'Close tab' : 'Close report', () => this.close(), { class: 'gx-tool is-close' }));
     }
 
     exportControl() {
@@ -380,6 +388,7 @@ class Presentation {
     // ── body ─────────────────────────────────────────────────────────────
     renderBody() {
         this.disposeCharts();
+        this.a4Resize && window.removeEventListener('resize', this.a4Resize);
         this.ctx = createContext(this.payload, {
             interaction: (t, target, v) => this.viewer.interaction(t, target, v),
             drill: (comp, value) => this.viewer.drill(this, comp, value),
@@ -392,7 +401,7 @@ class Presentation {
             return;
         }
         if (this.view === 'a4') {
-            clear(this.body).append(this.a4View());
+            this.renderPages();
         } else {
             clear(this.body).append(renderReport(this.payload, this.ctx));
         }
@@ -402,10 +411,66 @@ class Presentation {
         }
     }
 
-    a4View() {
-        // The true paginated PDF preview arrives with the print engine; until
-        // then the A4 view lays the same report out on a page-width sheet.
-        return h('div', { class: 'gx-a4-stage' }, h('div', { class: 'gx-a4-page' }, renderReport(this.payload, this.ctx)));
+    /**
+     * A4 pages: the printable form of the report (every tab laid out, tables with
+     * all their rows), set on white sheets with a running footer, exactly as it prints.
+     */
+    renderPages() {
+        const def = this.payload.definition || {};
+        const meta = def.meta || {};
+        const ctx = this.ctx;
+        ctx.paged = true;
+        ctx.motion = 'none';
+        const printable = { ...this.payload, definition: expandForPrint(def, def.print || {}) };
+        const report = renderReport(printable, ctx);
+
+        const pages = h('div', { class: 'gx-a4-pages' });
+        const measure = h('div', { class: 'gx-a4-page gx-a4-measure', 'aria-hidden': 'true' }, report);
+        const stage = h('div', { class: 'gx-a4-stage', role: 'document', 'aria-label': `${meta.title || 'Report'}, A4 pages` }, pages, measure);
+        clear(this.body).append(stage);
+        report.style.padding = '0';
+
+        const sheets = paginate(report, () => {
+            const content = h('div', { class: 'gx-a4-content', dir: ctx.dir, lang: ctx.locale });
+            const foot = h('footer', { class: 'gx-a4-foot', dir: ctx.dir });
+            const el = h('section', { class: 'gx-a4-page' }, content, foot);
+            pages.append(el);
+            return { el, content, foot };
+        }, { lead: [this.titleBlock(meta, ctx)] });
+        measure.remove();
+
+        const total = sheets.length;
+        const ar = ctx.locale === 'ar';
+        sheets.forEach((s, i) => {
+            s.el.setAttribute('aria-label', ar ? `صفحة ${i + 1} من ${total}` : `Page ${i + 1} of ${total}`);
+            s.foot.append(h('span', { class: 'gx-a4-foot-title' }, meta.title || 'Report'),
+                h('span', { class: 'gx-a4-foot-page' }, ar ? `صفحة ${i + 1} من ${total}` : `Page ${i + 1} of ${total}`));
+        });
+
+        // Narrow windows see the whole sheet, scaled; the layout itself never changes.
+        const fit = () => {
+            const room = stage.clientWidth - 24;
+            const k = Math.min(1, room / (SHEET.width * 96 / 25.4));
+            pages.style.zoom = k < 1 ? String(Math.max(0.3, k)) : '';
+        };
+        fit();
+        this.a4Resize = fit;
+        window.addEventListener('resize', fit);
+    }
+
+    /** Page one opens with the title, as the printed document does. */
+    titleBlock(meta, ctx) {
+        const asOf = this.payload.data_as_of || this.payload.resolved_at;
+        const ar = ctx.locale === 'ar';
+        const facts = [
+            meta.period_label ? meta.period_label : null,
+            asOf ? `${ar ? 'الأرقام حتى' : 'Figures as of'} ${ctx.fmt.date(asOf, true)}` : null,
+        ].filter(Boolean);
+        return h('header', { class: 'gx-a4-title', dir: ctx.dir },
+            h('h1', {}, meta.title || (ar ? 'تقرير' : 'Report')),
+            meta.subtitle ? h('p', { class: 'gx-a4-title-sub' }, meta.subtitle) : null,
+            facts.length ? h('p', { class: 'gx-a4-title-facts' }, facts.map((f) => h('span', {}, f))) : null,
+            h('span', { class: 'gx-a4-title-rule', 'aria-hidden': 'true' }));
     }
 
     diagnostics() { return this.ctx?.diagnostics || []; }
@@ -477,6 +542,8 @@ class Presentation {
         }
         if (view !== 'live' && view !== 'a4') throw new Error(`Unknown view "${view}".`);
         this.view = view;
+        this.el.dataset.view = view;
+        this.applyTheme(); // paper is white whatever the app theme
         this.sheet.querySelectorAll('.gx-seg-btn').forEach((b, i) => b.setAttribute('aria-pressed', (i === 0) === (view === 'live') ? 'true' : 'false'));
         this.renderBody();
         this.viewer.persist();
@@ -500,7 +567,8 @@ class Presentation {
     applyTheme() {
         const root = document.documentElement;
         if (!('gxUserTheme' in root.dataset)) root.dataset.gxUserTheme = root.getAttribute('data-theme') || 'light';
-        const want = this.theme === 'light' || this.theme === 'dark' ? this.theme : root.dataset.gxUserTheme;
+        const paper = this.view === 'a4' && this.kind !== 'deck';
+        const want = paper ? 'light' : this.theme === 'light' || this.theme === 'dark' ? this.theme : root.dataset.gxUserTheme;
         if (root.getAttribute('data-theme') !== want) root.setAttribute('data-theme', want);
     }
 
@@ -555,7 +623,7 @@ class Presentation {
     }
 
     minimize() {
-        if (this.minimized) return;
+        if (this.minimized || this.mode === 'page') return;
         this.minimized = true;
         this.resetTheme();
         this.el.hidden = true;
@@ -575,6 +643,12 @@ class Presentation {
     }
 
     close() {
+        if (this.mode === 'page') {
+            // A tab the assistant opened can close itself; one the person opened goes back to the library.
+            window.close();
+            setTimeout(() => { if (!window.closed) window.location.assign(`/ai-reports/${this.id}`); }, 150);
+            return;
+        }
         this.deck?.stop();
         this.resetTheme();
         this.disposeCharts();
@@ -587,11 +661,12 @@ class Presentation {
     onKey(e) {
         if (e.key === 'Escape') {
             if (document.querySelector('.gx-drill')) return; // drill panel handles its own Escape
+            if (this.mode === 'page') return; // nothing to minimise to on a report's own tab
             e.preventDefault();
             this.minimize();
             return;
         }
-        if (e.key === 'Tab' && this.mode !== 'drawer') {
+        if (e.key === 'Tab' && this.mode !== 'drawer' && this.mode !== 'page') {
             const f = [...this.sheet.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((n) => !n.disabled && n.offsetParent !== null);
             if (!f.length) return;
             const first = f[0], last = f.at(-1);
