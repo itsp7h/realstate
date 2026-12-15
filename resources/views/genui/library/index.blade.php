@@ -119,11 +119,11 @@
                         @if($deletedView)
                         @include('partials.row-actions', ['label' => 'Actions for '.($doc->title ?: 'this document'), 'items' => [
                             ['label' => 'Restore to the library', 'icon' => 'fa-rotate-left', 'action' => route('genui.library.restore', $doc), 'method' => 'POST'],
-                            ['label' => $doc->kind === 'deck' ? 'Open presentation' : 'Open report', 'icon' => 'fa-up-right-from-square', 'url' => route('genui.library.show', $doc).'?open=1'],
+                            ['label' => $doc->kind === 'deck' ? 'Open presentation' : 'Open report', 'icon' => 'fa-up-right-from-square', 'url' => route('genui.library.view', $doc), 'target' => 'genui-'.$doc->id],
                         ]])
                         @else
                         @include('partials.row-actions', ['label' => 'Actions for '.($doc->title ?: 'this document'), 'items' => [
-                            ['label' => $doc->kind === 'deck' ? 'Open presentation' : 'Open report', 'icon' => 'fa-up-right-from-square', 'url' => route('genui.library.show', $doc).'?open=1'],
+                            ['label' => $doc->kind === 'deck' ? 'Open presentation' : 'Open report', 'icon' => 'fa-up-right-from-square', 'url' => route('genui.library.view', $doc), 'target' => 'genui-'.$doc->id],
                             ['label' => $doc->is_favorite ? 'Remove from favourites' : 'Add to favourites', 'icon' => 'fa-star', 'action' => route('genui.library.favorite', $doc), 'method' => 'POST'],
                             ['label' => 'Save a copy', 'icon' => 'fa-copy', 'action' => route('genui.library.duplicate', $doc), 'method' => 'POST'],
                             ...(auth()->user()->canDelete() ? [

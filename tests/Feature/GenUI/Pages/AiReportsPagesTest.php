@@ -171,7 +171,9 @@ class AiReportsPagesTest extends TestCase
         $this->assertCount(1, $shown, 'one copy per version, taken on its first render');
         $this->assertSame($live->json('data'), $shown[0]->data);
 
-        $this->get(route('genui.library.show', $doc))->assertOk()->assertSee('data-genui-snapshot="'.$shown[0]->id.'"', false);
+        // The history's "as shown" button opens that copy in the report's own tab.
+        $this->get(route('genui.library.show', $doc))->assertOk()
+            ->assertSee(e(route('genui.library.view', [$doc, 'snapshot' => $shown[0]->id])), false);
 
         $again = $this->getJson("/genui/documents/{$doc->id}/render?snapshot={$shown[0]->id}")->assertOk()
             ->assertJsonPath('as_shown', true)->assertJsonPath('live', false)->assertJsonPath('snapshot', $shown[0]->id);
