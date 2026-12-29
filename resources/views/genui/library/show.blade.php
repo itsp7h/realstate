@@ -24,9 +24,10 @@
     </a>
 @endsection
 @section('page-actions')
-    <button type="button" class="btn btn-primary" data-genui-open="{{ $document->id }}" disabled>
+    {{-- Opens in the report's own tab (the same one the assistant uses for it). --}}
+    <a class="btn btn-primary" href="{{ route('genui.library.view', $document) }}" target="genui-{{ $document->id }}" data-genui-open="{{ $document->id }}">
         <i class="fa-solid {{ $isDeck ? 'fa-person-chalkboard' : 'fa-up-right-from-square' }}"></i> {{ $isDeck ? 'Open presentation' : 'Open report' }}
-    </button>
+    </a>
 @endsection
 
 @section('content')
@@ -125,10 +126,10 @@
                         <td data-label="When" style="font-size:12.5px;color:var(--text-muted);white-space:nowrap;">{{ $v->created_at?->format('d M Y, H:i') }}</td>
                         <td data-label="As shown" style="text-align:right;">
                             @if($snap = $shown->get($v->version))
-                            <button type="button" class="btn btn-outline btn-sm" data-genui-open="{{ $document->id }}" data-genui-snapshot="{{ $snap->id }}" disabled
-                                    title="Opens v{{ $v->version }} with the figures it showed on {{ $snap->data_as_of->format('d M Y, H:i') }}">
+                            <a class="btn btn-outline btn-sm" href="{{ route('genui.library.view', [$document, 'snapshot' => $snap->id]) }}" target="genui-{{ $document->id }}"
+                               title="Opens v{{ $v->version }} with the figures it showed on {{ $snap->data_as_of->format('d M Y, H:i') }}">
                                 <i class="fa-solid fa-clock-rotate-left"></i> {{ $snap->data_as_of->format('d M Y, H:i') }}
-                            </button>
+                            </a>
                             @else
                             <span style="font-size:12.5px;color:var(--text-muted);">Not shown yet</span>
                             @endif
@@ -164,22 +165,11 @@
 
 @push('scripts')
 <script>
-// The viewer is the AI reports runtime; the button waits until it has loaded.
+// ?open=1 (links from the library list) opens the report straight away, in its own tab.
 (function () {
-    // Every open button: the main one opens the current version; a history button
-    // opens that version with the figures it was first shown with.
-    const btns = [...document.querySelectorAll('[data-genui-open]')];
-    const open = (b) => window.GenUI?.open(b.dataset.genuiOpen, b.dataset.genuiSnapshot ? { snapshot: b.dataset.genuiSnapshot } : {});
-    const ready = () => {
-        if (!window.GenUI) return false;
-        btns.forEach((b) => { b.disabled = false; b.addEventListener('click', () => open(b)); });
-        if (new URLSearchParams(location.search).get('open') === '1') open(btns[0]);
-        return true;
-    };
-    if (!ready()) {
-        let tries = 0;
-        const t = setInterval(() => { if (ready() || ++tries > 40) { clearInterval(t); if (!window.GenUI) btns.forEach((b) => { b.title = 'The report viewer is not available on this server yet.'; }); } }, 150);
-    }
+    if (new URLSearchParams(location.search).get('open') !== '1') return;
+    const a = document.querySelector('a[data-genui-open]');
+    if (a && !window.open(a.href, a.target)) a.focus();
 })();
 </script>
 @endpush

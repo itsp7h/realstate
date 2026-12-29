@@ -11,7 +11,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('genui_present')]
 #[Description(<<<'TXT'
-Create a report or deck from a definition (or reopen a saved document) and open it on one of the user's connected displays. The definition is validated first; on errors nothing is saved or shown and you get field-level hints.
+Create a report or deck from a definition (or reopen a saved document) and open it on one of the user's connected displays. It opens in its own browser tab (presenting the same document again reloads that tab); if the browser blocks the new tab, the user gets an "Open report" button instead and diagnostics say so. The definition is validated first; on errors nothing is saved or shown and you get field-level hints.
 Returns document_id + version (use them for follow-ups) and the TRUE delivery state: rendered (browser confirmed), acknowledged, delivered, accepted (display not polling yet), render_failed, or no_display. Never tell the user it is on screen unless delivery is "rendered".
 For decks, view "slides" opens the studio and "player" starts the full-screen presentation (browsers may require one click to allow full screen/audio).
 To show a past report exactly as the user saw it (same figures as that day), pass document_id + snapshot_id from genui_library history; without it, a saved report reopens with today's figures.
@@ -26,7 +26,7 @@ class PresentTool extends GenUITool
             'version' => S::int(1),
             'snapshot_id' => S::str(26)->describe('From genui_library history (as_shown.snapshot_id): reopen that version with the figures it first showed.'),
             'display' => S::str(64)->describe('Display id or name ("Office desktop"). Default: the user\'s default/most recent display.'),
-            'view' => S::enum(['live', 'a4', 'slides', 'player'])->describe('Reports: live (default) or a4 preview. Decks: slides (studio, default) or player.'),
+            'view' => S::enum(['live', 'a4', 'slides', 'player'])->describe('Reports: live (default) or a4 (the report set on numbered A4 pages, exactly as it prints). Decks: slides (studio, default) or player.'),
             'mode' => S::enum(['modal', 'drawer', 'fullscreen'])->describe('Override the definition\'s presentation mode.'),
             'summary' => S::str(200)->describe('One line describing this version, kept in history.'),
             'wait' => S::bool()->describe('Wait up to a few seconds for the browser to confirm rendering (default true).'),
@@ -62,7 +62,10 @@ class PresentTool extends GenUITool
         }
 
         $displays = app(DisplayService::class);
-        $display = $displays->resolveTarget($user, $args['display'] ?? null, $doc);
+        // A report already open in its own tab is refreshed there rather than opened again elsewhere.
+        $display = isset($args['display'])
+            ? $displays->resolveTarget($user, $args['display'], $doc)
+            : ($displays->showing($user, $doc)[0] ?? $displays->resolveTarget($user, null, $doc));
         $base = [
             'document_id' => $doc->id,
             'kind' => $doc->kind,
@@ -85,6 +88,7 @@ class PresentTool extends GenUITool
             'view' => $view,
             'mode' => $args['mode'] ?? null,
             'snapshot' => $snapshot?->id,
+            'title' => $doc->title,
         ]), $doc, $version);
         $doc->update(['last_presented_at' => now()]);
 

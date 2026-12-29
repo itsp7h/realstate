@@ -119,6 +119,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/lease-contracts/search', [LeaseContractController::class, 'search'])->name('lease-contracts.search');
     Route::get('/lease-contracts/tenant/{tenant}/active', [LeaseContractController::class, 'activeForTenant'])->name('lease-contracts.active-for-tenant');
     Route::get('/lease-contracts/tenant/{tenant}/search', [LeaseContractController::class, 'searchForTenant'])->name('lease-contracts.search-for-tenant');
+    Route::post('/lease-contracts/{lease_contract}/terminate', [LeaseContractController::class, 'terminate'])->name('lease-contracts.terminate');
+    Route::delete('/lease-contracts/{lease_contract}/terminate', [LeaseContractController::class, 'reinstate'])->name('lease-contracts.reinstate');
     Route::resource('lease-contracts', LeaseContractController::class);
 
     // Accounting

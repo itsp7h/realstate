@@ -16,6 +16,7 @@ import '../../css/genui-print.css';
 import { h, icon } from './dom.js';
 import { createContext, renderReport } from './render.js';
 import { renderSlide, canvasSize } from './slides.js';
+import { expandForPrint } from './printdef.js';
 
 async function main() {
     const job = window.__GENUI_PRINT__;
@@ -95,23 +96,6 @@ async function printDeck(payload, def, layout) {
     await document.fonts.ready;
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     window.__GENUI_READY__ = { diagnostics: ctx.diagnostics, slides: slides.length };
-}
-
-function expandForPrint(def, print) {
-    const walk = (n) => {
-        if (!n || typeof n !== 'object') return n;
-        if (n.type === 'tabs' && (n.print?.expand_tabs ?? true)) {
-            return { type: 'section', id: n.id, title: n.title, children: (n.tabs || []).map((t, i) => ({ type: 'section', id: `${n.id || 'tabs'}_${i}`, title: t.label, children: (t.children || []).map(walk) })) };
-        }
-        const out = { ...n };
-        if (out.children) out.children = out.children.map(walk);
-        if (out.print?.span) out.span = out.print.span;
-        if (['data_table', 'grouped_table', 'transaction_history'].includes(out.type)) out.props = { ...(out.props || {}), page_size: 100000, searchable: false, sortable: false };
-        if (out.type === 'methodology') out.props = { ...(out.props || {}), open: true };
-        return out;
-    };
-    const layout = def.layout || { type: 'grid', children: def.components || [] };
-    return { ...def, layout: walk(layout), components: undefined };
 }
 
 // Cover labels follow the report's language, like the contents heading.

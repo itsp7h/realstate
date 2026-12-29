@@ -21,6 +21,8 @@ class RegisterDisplayRequest extends FormRequest
             'viewport_h' => ['nullable', 'integer', 'min:200', 'max:10000'],
             'capabilities' => ['nullable', 'array', 'max:20'],
             'capabilities.*' => ['string', 'max:40'],
+            // A report's own tab registers with false, so it never becomes the default display.
+            'make_default' => ['nullable', 'boolean'],
         ];
     }
 }

@@ -36,7 +36,8 @@ export function pagedTable(ctx, frame, opts) {
     }
 
     // Server paging needs a saved document; playground previews hold every row already.
-    const canPage = p && p.id && binding && !p.payload?.snapshot;
+    // A4 pages hold every row the server sent (like the PDF), so they never page or re-sort.
+    const canPage = !ctx.paged && p && p.id && binding && !p.payload?.snapshot;
     let first = true;
 
     async function load() {
