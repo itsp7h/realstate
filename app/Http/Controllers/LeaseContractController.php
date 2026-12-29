@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreLeaseContractRequest;
+use App\Http\Requests\TerminateLeaseContractRequest;
 use App\Http\Requests\UpdateLeaseContractRequest;
 use App\Models\Building;
 use App\Models\Floor;
@@ -41,6 +42,7 @@ class LeaseContractController extends Controller
                 'expiring' => $query->whereBetween('lease_end_date', [$asOf, $asOf->copy()->addDays(30)]),
                 'expired'  => $query->where('lease_end_date', '<', $asOf),
                 'upcoming' => $query->where('lease_start_date', '>', $asOf),
+                'terminated' => $query->whereNotNull('terminated_on'),
                 default    => null,
             };
         }
@@ -93,10 +95,17 @@ class LeaseContractController extends Controller
             $data['lease_agreement_no'] = LeaseContract::generateNumber();
         }
 
-        LeaseContract::create($data);
+        $contract = LeaseContract::create($data);
+        $ended    = $this->endReplacedContracts($contract);
 
-        return redirect()->route('lease-contracts.index')
-            ->with('success', 'Lease contract created successfully.');
+        $message = 'Lease contract created successfully.';
+        if ($ended->isNotEmpty()) {
+            $message .= ' Ended the previous contract on this unit ('
+                .$ended->map(fn ($c) => $c->lease_agreement_no ?: '#'.$c->id)->implode(', ')
+                .') on '.$contract->lease_start_date->copy()->subDay()->format('d M Y').'.';
+        }
+
+        return redirect()->route('lease-contracts.index')->with('success', $message);
     }
 
     public function show(LeaseContract $leaseContract)
@@ -123,6 +132,58 @@ class LeaseContractController extends Controller
 
         return redirect()->route('lease-contracts.index')
             ->with('success', 'Lease contract updated successfully.');
+    }
+
+    /**
+     * End a contract. Leases roll over until someone does this.
+     */
+    public function terminate(TerminateLeaseContractRequest $request, LeaseContract $leaseContract)
+    {
+        $data = $request->validated();
+        $date = Carbon::parse($data['terminated_on'])->startOfDay();
+
+        $leaseContract->terminate($date, $data['termination_reason'] ?? null);
+
+        return redirect()->route('lease-contracts.show', $leaseContract)
+            ->with('success', 'Contract terminated — it ends on '.$date->format('d M Y').' and will not renew.');
+    }
+
+    /**
+     * Undo a termination. The contract renews again from the next daily run.
+     */
+    public function reinstate(LeaseContract $leaseContract)
+    {
+        $leaseContract->reinstate();
+
+        return redirect()->route('lease-contracts.show', $leaseContract)
+            ->with('success', 'Termination cancelled — the contract will renew automatically again.');
+    }
+
+    /**
+     * A new contract on a unit replaces whatever was rolling over there: the
+     * earlier contracts still running on the new one's start date end the
+     * day before it.
+     */
+    private function endReplacedContracts(LeaseContract $contract): \Illuminate\Support\Collection
+    {
+        if (! $contract->lease_start_date) {
+            return collect();
+        }
+
+        $start = $contract->lease_start_date->toDateString();
+
+        return LeaseContract::query()
+            ->whereKeyNot($contract->id)
+            ->whereNull('terminated_on')
+            ->whereDate('lease_start_date', '<', $start)
+            ->whereDate('lease_end_date', '>=', $start)
+            ->get()
+            ->filter(fn (LeaseContract $old) => $old->successor()?->is($contract) ?? false)
+            ->each(fn (LeaseContract $old) => $old->terminate(
+                $contract->lease_start_date->copy()->subDay(),
+                'Replaced by '.($contract->lease_agreement_no ?: 'contract #'.$contract->id)
+            ))
+            ->values();
     }
 
     public function destroy(LeaseContract $leaseContract)

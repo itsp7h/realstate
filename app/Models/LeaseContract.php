@@ -55,6 +55,9 @@ class LeaseContract extends Model
         'rent_end_date'      => 'date',
         'service_start_date' => 'date',
         'service_end_date'   => 'date',
+        'original_lease_end_date' => 'date',
+        'renewal_count'      => 'integer',
+        'terminated_on'      => 'date',
         'ewa_cap'            => 'decimal:3',
         'vat_enabled'        => 'boolean',
         'vat_rate'           => 'decimal:2',
@@ -63,6 +66,179 @@ class LeaseContract extends Model
     public function getEffectiveVatRateAttribute(): float
     {
         return $this->vat_enabled ? (float) $this->vat_rate : 0.0;
+    }
+
+    /**
+     * Length of one renewal term, in months: the length the contract was
+     * signed for, taken from its original end date so a renewal never
+     * stretches the next one.
+     */
+    public function termMonths(): int
+    {
+        $start = $this->lease_start_date;
+        $end   = $this->original_lease_end_date ?? $this->lease_end_date;
+
+        if (! $start || ! $end || $end->lt($start)) {
+            return 12;
+        }
+
+        return max(1, (int) round(abs($start->diffInDays($end->copy()->addDay())) / 30.4375));
+    }
+
+    public function isTerminated(): bool
+    {
+        return $this->terminated_on !== null;
+    }
+
+    /**
+     * A later contract on the same unit. When one exists, this contract was
+     * replaced and must not roll over on top of it.
+     *
+     * Matched by unit_id, or by unit name within the same building: unit_id
+     * is blank on some imported rows while the names survived.
+     */
+    public function successor(): ?self
+    {
+        $byId   = filled($this->unit_id);
+        $byName = filled($this->unit) && (filled($this->property_code) || filled($this->property_name));
+
+        if (! $byId && ! $byName || ! $this->lease_start_date) {
+            return null;
+        }
+
+        return static::query()
+            ->whereKeyNot($this->getKey())
+            ->whereDate('lease_start_date', '>', $this->lease_start_date->toDateString())
+            ->where(function ($q) use ($byId, $byName) {
+                if ($byId) {
+                    $q->orWhere('unit_id', $this->unit_id);
+                }
+                if ($byName) {
+                    $q->orWhere(function ($q) {
+                        $q->where('unit', $this->unit)->where(function ($q) {
+                            if (filled($this->property_code)) {
+                                $q->orWhere('property_code', $this->property_code);
+                            }
+                            if (filled($this->property_name)) {
+                                $q->orWhere('property_name', $this->property_name);
+                            }
+                        });
+                    });
+                }
+            })
+            ->orderBy('lease_start_date')
+            ->first();
+    }
+
+    /**
+     * Roll the contract over, one term at a time, until it covers $today.
+     *
+     * Leases here renew by themselves until someone terminates them. Rent and
+     * service end dates that ran with the lease move with it, so invoicing
+     * keeps going. Returns the number of terms added (0 when nothing was due).
+     */
+    /**
+     * What a renewal would do today: the new end date and how many terms it
+     * takes to get there, or null when the contract is not due one (still
+     * running, terminated, or replaced by a later contract on the unit).
+     *
+     * @return array{end: Carbon, terms: int}|null
+     */
+    public function plannedRenewal(?Carbon $today = null): ?array
+    {
+        $today ??= Carbon::today();
+
+        if ($this->isTerminated() || ! $this->lease_end_date || ! $this->lease_start_date
+            || $this->lease_end_date->gte($today) || $this->successor() !== null) {
+            return null;
+        }
+
+        $months = $this->termMonths();
+        $end    = $this->lease_end_date->copy();
+        $terms  = 0;
+
+        while ($end->lt($today)) {
+            $end = $end->copy()->addDay()->addMonthsNoOverflow($months)->subDay();
+            $terms++;
+        }
+
+        return ['end' => $end, 'terms' => $terms];
+    }
+
+    /**
+     * Roll the contract over, one term at a time, until it covers $today.
+     *
+     * Leases here renew by themselves until someone terminates them. Rent and
+     * service end dates that ran with the lease move with it, so invoicing
+     * keeps going. Returns the number of terms added (0 when nothing was due).
+     */
+    public function renewIfDue(?Carbon $today = null): int
+    {
+        $plan = $this->plannedRenewal($today);
+
+        if ($plan === null) {
+            return 0;
+        }
+
+        $oldEnd  = $this->lease_end_date->copy();
+        $changes = [
+            'original_lease_end_date' => $this->original_lease_end_date ?? $oldEnd,
+            'lease_end_date'          => $plan['end'],
+            'renewal_count'           => (int) $this->renewal_count + $plan['terms'],
+        ];
+
+        foreach (['rent_end_date', 'service_end_date'] as $col) {
+            if ($this->{$col} && $this->{$col}->isSameDay($oldEnd)) {
+                $changes[$col] = $plan['end'];
+            }
+        }
+
+        $this->forceFill($changes)->save();
+
+        return $plan['terms'];
+    }
+
+    /**
+     * End the contract on $date: it stops rolling over, and it (and its rent
+     * and service periods) end that day.
+     */
+    public function terminate(Carbon $date, ?string $reason = null): void
+    {
+        $changes = [
+            'terminated_on'      => $date,
+            'termination_reason' => $reason,
+            'lease_end_date'     => $date,
+        ];
+
+        foreach (['rent_end_date', 'service_end_date'] as $col) {
+            if ($this->{$col} && ($this->{$col}->gt($date) || $this->{$col}->isSameDay($this->lease_end_date))) {
+                $changes[$col] = $date;
+            }
+        }
+
+        $this->forceFill($changes)->save();
+    }
+
+    /**
+     * Undo a termination entered by mistake. The end date stays where the
+     * termination put it; the next auto-renew run rolls it on from there.
+     */
+    public function reinstate(): void
+    {
+        $this->forceFill(['terminated_on' => null, 'termination_reason' => null])->save();
+    }
+
+    /**
+     * Contracts that have run past their end date and are due a renewal.
+     * Supersession by a later contract is checked per row in renewIfDue().
+     */
+    public function scopeDueForRenewal($query, ?Carbon $today = null)
+    {
+        $today ??= Carbon::today();
+
+        return $query->whereNull('terminated_on')
+            ->whereNotNull('lease_start_date')
+            ->whereDate('lease_end_date', '<', $today->toDateString());
     }
 
     protected function status(): Attribute

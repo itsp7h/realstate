@@ -56,6 +56,8 @@ class LeasingExpiriesDataset extends RealEstateDataset
             Column::money('annual_rent', 'Annual rent'),
             Column::string('status', 'Status'),
             Column::boolean('renewed', 'Follow-on lease exists', 'Another lease on the same unit starts after this one ends.'),
+            Column::boolean('renews_automatically', 'Renews automatically', 'True unless the lease has been terminated: it rolls over for another term at its end date.'),
+            Column::date('terminated_on', 'Terminated on', 'Last day of a terminated lease; empty when it keeps renewing.'),
         ];
     }
 
@@ -66,7 +68,7 @@ class LeasingExpiriesDataset extends RealEstateDataset
 
     public function calculation(): ?string
     {
-        return 'Leases whose end date falls from today to today + within_days. days_to_expiry counts calendar days from today. '
+        return 'Leases whose current term ends from today to today + within_days. Leases renew automatically unless terminated, so only rows with renews_automatically = false are actually ending. days_to_expiry counts calendar days from today. '
             .'"renewed" is true when the same unit (by unit link) has another lease starting after this end date.';
     }
 
@@ -103,7 +105,7 @@ class LeasingExpiriesDataset extends RealEstateDataset
 
         return DataFrame::make($this->columns(), $rows, [
             'period' => self::periodMeta($today, $until),
-            'title' => "Leases ending in the next {$days} days",
+            'title' => "Lease terms ending in the next {$days} days",
         ]);
     }
 }
