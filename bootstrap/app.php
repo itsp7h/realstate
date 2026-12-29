@@ -16,6 +16,9 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withSchedule(function (Schedule $schedule): void {
+        // Leases roll over until someone terminates them. Runs before anything
+        // that reads end dates (reminders, the expiring digest, invoicing).
+        $schedule->command('leases:auto-renew')->dailyAt('00:15');
         $schedule->command('invoices:send-overdue-reminders')->dailyAt('08:00');
         // Weekly rather than daily: a lease ending in three weeks is not news
         // every morning, and a digest nobody reads is the same as no watch.

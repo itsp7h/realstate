@@ -153,4 +153,26 @@ class McpCompanyStatusServerTest extends TestCase
         $this->assertArrayHasKey('total_outstanding_bhd', $data);
         $this->assertArrayHasKey('top_tenants_by_balance', $data);
     }
+
+    public function test_leasing_status_says_which_expiring_leases_renew_automatically(): void
+    {
+        $base = [
+            'date'             => now()->subYear()->toDateString(),
+            'tenant_name'      => 'Tenant',
+            'lease_start_date' => now()->subYear()->toDateString(),
+            'lease_end_date'   => now()->addDays(10)->toDateString(),
+        ];
+        \App\Models\LeaseContract::create($base + ['lease_agreement_no' => 'LA-ROLLS', 'unit' => 'Flat 1']);
+        \App\Models\LeaseContract::create($base + ['lease_agreement_no' => 'LA-ENDS', 'unit' => 'Flat 2'])
+            ->terminate(now()->addDays(10)->startOfDay(), 'Moving out');
+
+        $data = $this->callTool('leasing-status')->assertStatus(200)->json('result.structuredContent');
+
+        $this->assertStringContainsString('renew automatically', $data['renewal_policy']);
+        $rows = collect($data['expiring_soon'])->keyBy('lease_agreement_no');
+        $this->assertTrue($rows['LA-ROLLS']['renews_automatically']);
+        $this->assertNull($rows['LA-ROLLS']['terminated_on']);
+        $this->assertFalse($rows['LA-ENDS']['renews_automatically']);
+        $this->assertSame(now()->addDays(10)->toDateString(), $rows['LA-ENDS']['terminated_on']);
+    }
 }

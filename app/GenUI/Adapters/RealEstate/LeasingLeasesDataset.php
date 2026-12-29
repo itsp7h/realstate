@@ -65,6 +65,8 @@ class LeasingLeasesDataset extends RealEstateDataset
             Column::money('ewa_cap', 'EWA cap', 'BHD', 3, 'Monthly EWA amount the landlord absorbs; the tenant pays above it.'),
             Column::string('status', 'Status'),
             Column::integer('days_to_expiry', 'Days to expiry', 'Negative when already ended.', 'days'),
+            Column::boolean('renews_automatically', 'Renews automatically', 'True unless the lease has been terminated: it rolls over for another term at its end date.'),
+            Column::date('terminated_on', 'Terminated on', 'Last day of a terminated lease; empty when it keeps renewing.'),
         ];
     }
 
@@ -75,7 +77,8 @@ class LeasingLeasesDataset extends RealEstateDataset
 
     public function calculation(): ?string
     {
-        return 'Status follows the lease page: expired if the end date has passed, upcoming if not started, expiring if it ends within 30 days, otherwise active. '
+        return 'Leases renew automatically for another term at their end date unless terminated, so "expiring" means the current term ends within 30 days, not that the tenant is leaving; check renews_automatically. '
+            .'Status follows the lease page: expired if the end date has passed (only terminated or replaced leases stay there), upcoming if not started, expiring if the current term ends within 30 days, otherwise active. '
             .'Annual rent = rent per month × 12.';
     }
 
@@ -134,6 +137,8 @@ class LeasingLeasesDataset extends RealEstateDataset
             'ewa_cap' => $l->ewa_cap,
             'status' => $l->status,
             'days_to_expiry' => $l->lease_end_date ? (int) $today->diffInDays($l->lease_end_date, false) : null,
+            'renews_automatically' => ! $l->isTerminated(),
+            'terminated_on' => $l->terminated_on,
         ];
     }
 }

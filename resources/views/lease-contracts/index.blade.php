@@ -138,7 +138,7 @@
 
 {{-- ═══════════════════════ MOBILE SCREEN ═══════════════════════ --}}
 @php
-    $leaseStatusLabels = ['active' => 'Active', 'expiring' => 'Expiring', 'upcoming' => 'Upcoming', 'expired' => 'Expired'];
+    $leaseStatusLabels = ['active' => 'Active', 'expiring' => 'Renews soon', 'upcoming' => 'Upcoming', 'expired' => 'Ended', 'terminated' => 'Terminated'];
 @endphp
 @php
     $leaseStatus = request('status');
@@ -272,9 +272,10 @@
                 <select name="status">
                     <option value="">All Statuses</option>
                     <option value="active"   {{ request('status') === 'active'   ? 'selected' : '' }}>Active</option>
-                    <option value="expiring" {{ request('status') === 'expiring' ? 'selected' : '' }}>Expiring Soon</option>
+                    <option value="expiring" {{ request('status') === 'expiring' ? 'selected' : '' }}>Term ends within 30 days</option>
                     <option value="upcoming" {{ request('status') === 'upcoming' ? 'selected' : '' }}>Upcoming</option>
-                    <option value="expired"  {{ request('status') === 'expired'  ? 'selected' : '' }}>Expired</option>
+                    <option value="expired"  {{ request('status') === 'expired'  ? 'selected' : '' }}>Ended</option>
+                    <option value="terminated" {{ request('status') === 'terminated' ? 'selected' : '' }}>Terminated</option>
                 </select>
             </div>
             <div class="filter-group">
@@ -315,11 +316,14 @@
                 @endphp
                 @php
                     $status = $contract->status;
+                    // Leases renew until terminated, so a term ending soon
+                    // only means "ending" once someone has terminated it.
+                    $isTerminated = $contract->isTerminated();
                     $statusLabel = match($status) {
                         'active'   => 'Active',
-                        'expiring' => 'Expiring',
+                        'expiring' => $isTerminated ? 'Ending' : 'Renews soon',
                         'upcoming' => 'Upcoming',
-                        'expired'  => 'Expired',
+                        'expired'  => $isTerminated ? 'Terminated' : 'Ended',
                     };
                     $statusIcon = match($status) {
                         'active'   => 'fa-circle-check',

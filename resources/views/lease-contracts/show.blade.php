@@ -23,6 +23,15 @@
 .lease-progress-wrap { margin-top: var(--sp-3); }
 .lease-progress-labels { display: flex; justify-content: space-between; margin-top: 6px; }
 .lease-progress-labels span { font-size: var(--fs-xs); color: var(--text-muted); }
+
+/* The contract's future, said once in words: it either rolls over on a date
+   or it ends on one. Sits at the head of the Lease Term card because every
+   date in that card reads differently depending on which it is. */
+.lease-outlook { margin-bottom: var(--sp-4); }
+.lease-outlook strong { font-weight: 700; }
+.lease-outlook-reason { display: block; margin-top: 2px; font-size: var(--fs-sm); opacity: .9; }
+.terminate-form { display: grid; gap: var(--sp-4); }
+.terminate-note { font-size: var(--fs-sm); color: var(--text-muted); line-height: var(--lh-base); margin: 0; }
 </style>
 @endpush
 
@@ -57,10 +66,15 @@
         <div class="contract-agr-no">{{ $leaseContract->lease_agreement_no }}</div>
         <div class="contract-meta">
             @php
+                $terminated = $leaseContract->isTerminated();
                 $statusMap = [
                     'active'   => ['class'=>'active',   'icon'=>'fa-circle-check',   'label'=>'Active'],
-                    'expiring' => ['class'=>'expiring', 'icon'=>'fa-circle-exclamation','label'=>'Expiring Soon'],
-                    'expired'  => ['class'=>'expired',  'icon'=>'fa-circle-xmark',   'label'=>'Expired'],
+                    'expiring' => $terminated
+                        ? ['class'=>'expiring', 'icon'=>'fa-circle-exclamation','label'=>'Ending soon']
+                        : ['class'=>'expiring', 'icon'=>'fa-rotate','label'=>'Renews soon'],
+                    'expired'  => $terminated
+                        ? ['class'=>'expired',  'icon'=>'fa-circle-xmark',   'label'=>'Terminated']
+                        : ['class'=>'expired',  'icon'=>'fa-circle-xmark',   'label'=>'Ended'],
                     'upcoming' => ['class'=>'upcoming', 'icon'=>'fa-circle-arrow-right','label'=>'Upcoming'],
                 ];
                 $s = $statusMap[$leaseContract->status] ?? $statusMap['expired'];
@@ -104,6 +118,20 @@
         <a href="{{ route('lease-contracts.edit', $leaseContract) }}" class="btn btn-primary">
             <i class="fa-solid fa-pen"></i> Edit
         </a>
+        @if($terminated)
+            <form method="POST" action="{{ route('lease-contracts.reinstate', $leaseContract) }}"
+                  onsubmit="return confirm('Cancel the termination? The contract will start renewing automatically again.')" style="display:inline;">
+                @csrf @method('DELETE')
+                <button type="submit" class="btn btn-outline">
+                    <i class="fa-solid fa-rotate-left"></i> Cancel termination
+                </button>
+            </form>
+        @else
+            <button type="button" class="btn btn-outline" id="terminateBtn"
+                    aria-haspopup="dialog" aria-controls="terminateModal" aria-expanded="false">
+                <i class="fa-solid fa-calendar-xmark"></i> Terminate
+            </button>
+        @endif
         <form method="POST" action="{{ route('lease-contracts.destroy', $leaseContract) }}"
               onsubmit="return confirm('Delete this contract permanently?')" style="display:inline;">
             @csrf @method('DELETE')
@@ -238,6 +266,48 @@
         <h3>Lease Term</h3>
     </div>
     <div class="card-body">
+        @php
+            $termMonths = $leaseContract->termMonths();
+            $endDate    = $leaseContract->lease_end_date;
+            $hasEnded   = $endDate && $endDate->lt(today());
+        @endphp
+        @if($terminated)
+            <div class="alert alert-warning lease-outlook" role="status">
+                <i class="fa-solid fa-calendar-xmark" aria-hidden="true"></i>
+                <div>
+                    @if($hasEnded)
+                        Terminated. This contract ended on <strong>{{ $leaseContract->terminated_on->format('d M Y') }}</strong> and will not renew.
+                    @else
+                        Terminated. This contract ends on <strong>{{ $leaseContract->terminated_on->format('d M Y') }}</strong> and will not renew.
+                    @endif
+                    @if($leaseContract->termination_reason)
+                        <span class="lease-outlook-reason">Reason: {{ $leaseContract->termination_reason }}</span>
+                    @endif
+                </div>
+            </div>
+        @elseif($endDate && ! $hasEnded)
+            <div class="alert alert-info lease-outlook" role="status">
+                <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                <div>
+                    Renews automatically on <strong>{{ $endDate->copy()->addDay()->format('d M Y') }}</strong>
+                    for another {{ $termMonths }} {{ Str::plural('month', $termMonths) }}, unless you terminate it first.
+                </div>
+            </div>
+        @elseif($endDate && ($next = $leaseContract->successor()))
+            <div class="alert alert-info lease-outlook" role="status">
+                <i class="fa-solid fa-right-left" aria-hidden="true"></i>
+                <div>
+                    Replaced by
+                    <a href="{{ route('lease-contracts.show', $next) }}"><strong>{{ $next->lease_agreement_no ?: 'contract #'.$next->id }}</strong></a>
+                    from {{ $next->lease_start_date->format('d M Y') }}, so this one does not renew.
+                </div>
+            </div>
+        @elseif($endDate)
+            <div class="alert alert-info lease-outlook" role="status">
+                <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                <div>This contract is due to renew. The daily renewal run will extend it by {{ $termMonths }} {{ Str::plural('month', $termMonths) }}.</div>
+            </div>
+        @endif
         <div class="detail-grid">
 
             <div class="detail-item">
@@ -246,9 +316,21 @@
             </div>
 
             <div class="detail-item">
-                <div class="detail-label">End Date</div>
-                <div class="detail-value">{{ $leaseContract->lease_end_date?->format('d M Y') ?? '—' }}</div>
+                <div class="detail-label">{{ $terminated ? 'End Date' : 'Current Term Ends' }}</div>
+                <div class="detail-value">{{ $endDate?->format('d M Y') ?? '—' }}</div>
             </div>
+
+            @if($leaseContract->renewal_count > 0)
+            <div class="detail-item">
+                <div class="detail-label">Originally Signed To</div>
+                <div class="detail-value">{{ $leaseContract->original_lease_end_date?->format('d M Y') ?? '—' }}</div>
+            </div>
+
+            <div class="detail-item">
+                <div class="detail-label">Renewed</div>
+                <div class="detail-value">{{ $leaseContract->renewal_count }} {{ Str::plural('time', $leaseContract->renewal_count) }}</div>
+            </div>
+            @endif
 
             <div class="detail-item">
                 <div class="detail-label">Break Date</div>
@@ -262,8 +344,8 @@
 
             @if($leaseContract->lease_start_date && $leaseContract->lease_end_date)
             <div class="detail-item">
-                <div class="detail-label">Duration</div>
-                <div class="detail-value">{{ $leaseContract->lease_start_date->diffInMonths($leaseContract->lease_end_date) }} months</div>
+                <div class="detail-label">Term Length</div>
+                <div class="detail-value">{{ $termMonths }} {{ Str::plural('month', $termMonths) }}</div>
             </div>
             @endif
 
@@ -432,4 +514,118 @@
     </div>
 </div>
 
+{{-- TERMINATE — the only way a contract stops renewing. Shared modal
+     system, so on a phone this becomes the standard bottom sheet. --}}
+@unless($terminated)
+<div class="modal-overlay" id="terminateModal" role="dialog" aria-modal="true"
+     aria-labelledby="terminateTitle" style="--modal-w:480px;">
+    <form class="modal-box" method="POST" action="{{ route('lease-contracts.terminate', $leaseContract) }}" novalidate>
+        @csrf
+        <div class="modal-header">
+            <div class="modal-header-top">
+                <div class="modal-header-icon"><i class="fa-solid fa-calendar-xmark"></i></div>
+                <div class="modal-header-text">
+                    <div class="modal-header-title" id="terminateTitle">Terminate contract</div>
+                    <div class="modal-header-sub">
+                        {{ $leaseContract->lease_agreement_no }}{{ $leaseContract->tenant_name ? ', '.$leaseContract->tenant_name : '' }}
+                    </div>
+                </div>
+                <button type="button" class="modal-close-btn" data-close aria-label="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+        </div>
+        <div class="modal-body">
+            <div class="terminate-form">
+                <p class="terminate-note">
+                    The contract ends on this date and stops renewing. Rent and service charges
+                    stop the same day, and the unit shows as vacant after it.
+                </p>
+                <div class="form-group">
+                    <label for="terminated_on">Last day of the contract <span class="req">*</span></label>
+                    <input type="date" id="terminated_on" name="terminated_on" required
+                           min="{{ $leaseContract->lease_start_date?->format('Y-m-d') }}"
+                           value="{{ old('terminated_on', today()->format('Y-m-d')) }}"
+                           @error('terminated_on') aria-invalid="true" aria-describedby="terminated_on_error" @enderror>
+                    @error('terminated_on')
+                        <div class="field-error" id="terminated_on_error"><i class="fa-solid fa-circle-exclamation"></i> {{ $message }}</div>
+                    @enderror
+                </div>
+                <div class="form-group">
+                    <label for="termination_reason">Reason <span style="font-weight:400;color:var(--text-muted);">(optional)</span></label>
+                    <textarea id="termination_reason" name="termination_reason" maxlength="500" rows="3"
+                              placeholder="For example: tenant gave notice, moving out"
+                              @error('termination_reason') aria-invalid="true" @enderror>{{ old('termination_reason') }}</textarea>
+                    @error('termination_reason')
+                        <div class="field-error"><i class="fa-solid fa-circle-exclamation"></i> {{ $message }}</div>
+                    @enderror
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline" data-close>Keep renewing</button>
+            <button type="submit" class="btn btn-danger">
+                <i class="fa-solid fa-calendar-xmark"></i> Terminate contract
+            </button>
+        </div>
+    </form>
+</div>
+@endunless
+
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    var modal = document.getElementById('terminateModal');
+    var trigger = document.getElementById('terminateBtn');
+    if (!modal || !trigger) return;
+    var form = modal.querySelector('form');
+    var date = form.querySelector('[name="terminated_on"]');
+
+    function open() {
+        modal.classList.add('open');
+        trigger.setAttribute('aria-expanded', 'true');
+        document.body.style.overflow = 'hidden';
+        date.focus();
+    }
+    function close() {
+        if (!modal.classList.contains('open')) return;
+        modal.classList.remove('open');
+        trigger.setAttribute('aria-expanded', 'false');
+        document.body.style.overflow =
+            document.querySelector('.sidebar.open, .modal-overlay.open') ? 'hidden' : '';
+        trigger.focus();
+    }
+
+    trigger.addEventListener('click', open);
+    modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+    modal.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', close); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+
+    // Same rules as the server: a date is required and cannot precede the start.
+    form.addEventListener('submit', function (e) {
+        var msg = '';
+        if (!date.value) msg = 'Enter the date the contract ends.';
+        else if (date.min && date.value < date.min) msg = 'The termination date cannot be before the lease started.';
+        var err = form.querySelector('#terminated_on_error');
+        if (!msg) return;
+        e.preventDefault();
+        if (!err) {
+            err = document.createElement('div');
+            err.className = 'field-error';
+            err.id = 'terminated_on_error';
+            date.insertAdjacentElement('afterend', err);
+        }
+        err.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + msg;
+        date.setAttribute('aria-invalid', 'true');
+        date.setAttribute('aria-describedby', 'terminated_on_error');
+        date.focus();
+    });
+
+    @if($errors->has('terminated_on') || $errors->has('termination_reason'))
+        open();
+    @endif
+})();
+</script>
+@endpush
