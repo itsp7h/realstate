@@ -27,23 +27,24 @@ class LeasingStatusTool extends Tool
         $totalUnits    = PropertyUnit::count();
         $occupiedUnits = PropertyUnit::has('activeContract')->count();
 
-        $activeContracts = LeaseContract::where('lease_start_date', '<=', $today)
-            ->where('lease_end_date', '>=', $today);
+        $activeContracts = LeaseContract::query()->runningOn($today);
 
         $expiringSoon = (clone $activeContracts)
-            ->whereBetween('lease_end_date', [$today, $today->copy()->addDays($expiringWithinDays)])
-            ->orderBy('lease_end_date')
-            ->get(['lease_agreement_no', 'tenant_name', 'property_name', 'unit', 'lease_end_date', 'terminated_on'])
+            ->termEndingBetween($today, $today->copy()->addDays($expiringWithinDays))
+            ->withReplaced()
+            ->get()
+            ->sortBy('current_end_date')
+            ->values()
             ->map(fn (LeaseContract $c) => [
                 'lease_agreement_no' => $c->lease_agreement_no,
                 'tenant_name'        => $c->tenant_name,
                 'property_name'      => $c->property_name,
                 'unit'               => $c->unit,
-                'lease_end_date'     => $c->lease_end_date->format('Y-m-d'),
-                'days_remaining'     => $today->diffInDays($c->lease_end_date),
+                'lease_end_date'     => $c->current_end_date->format('Y-m-d'),
+                'days_remaining'     => $today->diffInDays($c->current_end_date),
                 // Leases roll over until terminated, so "expiring" alone would
                 // read as "leaving" when most of these simply renew.
-                'renews_automatically' => ! $c->isTerminated(),
+                'renews_automatically' => $c->renews(),
                 'terminated_on'      => $c->terminated_on?->format('Y-m-d'),
             ]);
 
@@ -65,7 +66,7 @@ class LeasingStatusTool extends Tool
             'occupancy_rate_percent' => Occupancy::rate($occupiedUnits, $totalUnits),
             'active_lease_contracts' => $activeContracts->count(),
             'total_tenants'        => Tenant::count(),
-            'renewal_policy'       => 'Leases renew automatically for another term when they reach their end date, unless they have been terminated. Only rows with renews_automatically = false are actually ending.',
+            'renewal_policy'       => 'Leases renew automatically for another term when they reach their end date, unless they have been terminated or replaced by a newer lease on the unit. Only rows with renews_automatically = false are actually ending.',
             'expiring_within_days' => $expiringWithinDays,
             'expiring_soon'        => $expiringSoon,
             'recently_started'     => $recentlyStarted,

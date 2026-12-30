@@ -308,10 +308,10 @@
                         @endif
                     </td>
                     <td>
-                        @if($lease && $lease->lease_end_date)
-                            <div class="cell-title">{{ $lease->lease_end_date->format('d M Y') }}</div>
+                        @if($lease && $lease->current_end_date)
+                            <div class="cell-title">{{ $lease->current_end_date->format('d M Y') }}</div>
                             <div class="cell-sub {{ $lease->status === 'expiring' ? 'val-warning' : '' }}">
-                                {{ $lease->lease_end_date->diffForHumans() }}
+                                {{ $lease->current_end_date->diffForHumans() }}
                             </div>
                         @else
                             <span class="cell-muted">—</span>
@@ -327,7 +327,7 @@
                         @if($overdue)
                             <span class="status-badge overdue">Overdue</span>
                         @elseif($lease)
-                            <span class="status-badge {{ $lease->status }}">{{ ucfirst($lease->status) }}</span>
+                            <span class="status-badge {{ $lease->status }}">{{ $lease->status_label }}</span>
                         @else
                             <span class="status-badge draft">No lease</span>
                         @endif

@@ -29,7 +29,7 @@ class RentScheduleService
         $periods = $contracts->map(fn (LeaseContract $contract) => [
             'contract' => $contract,
             'start'    => ($contract->rent_start_date ?? $contract->lease_start_date)->copy()->startOfMonth(),
-            'end'      => ($contract->rent_end_date ?? $contract->lease_end_date)->copy()->startOfMonth(),
+            'end'      => ($contract->current_rent_end_date ?? $contract->current_end_date)->copy()->startOfMonth(),
         ]);
 
         $scheduleStart = $periods->min('start');

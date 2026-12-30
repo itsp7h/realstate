@@ -226,7 +226,8 @@
                     <label>Lease End Date <span class="required">*</span></label>
                     <input type="date" name="lease_end_date"
                         class="{{ $errors->has('lease_end_date') ? 'error' : '' }}"
-                        value="{{ old('lease_end_date', $leaseContract->lease_end_date?->format('Y-m-d')) }}" required>
+                        value="{{ old('lease_end_date', $leaseContract->lease_end_date?->format('Y-m-d')) }}"
+                        @if($leaseContract->isTerminated()) max="{{ $leaseContract->terminated_on->format('Y-m-d') }}" @endif required>
                     @error('lease_end_date') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 

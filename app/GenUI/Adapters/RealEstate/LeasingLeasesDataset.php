@@ -65,7 +65,7 @@ class LeasingLeasesDataset extends RealEstateDataset
             Column::money('ewa_cap', 'EWA cap', 'BHD', 3, 'Monthly EWA amount the landlord absorbs; the tenant pays above it.'),
             Column::string('status', 'Status'),
             Column::integer('days_to_expiry', 'Days to expiry', 'Negative when already ended.', 'days'),
-            Column::boolean('renews_automatically', 'Renews automatically', 'True unless the lease has been terminated: it rolls over for another term at its end date.'),
+            Column::boolean('renews_automatically', 'Renews automatically', 'True unless the lease has been terminated or replaced by a newer lease on the unit: it rolls over for another term at its end date.'),
             Column::date('terminated_on', 'Terminated on', 'Last day of a terminated lease; empty when it keeps renewing.'),
         ];
     }
@@ -86,16 +86,16 @@ class LeasingLeasesDataset extends RealEstateDataset
     {
         $today = Carbon::today();
         $t = $today->toDateString();
-        $t30 = $today->copy()->addDays(30)->toDateString();
+        $t30 = $today->copy()->addDays(30);
         $limit = $this->limit($params, 1000);
 
         $q = LeaseContract::query()->with(['tenant:id,name', 'propertyUnit:id,building_id,unit_name', 'propertyUnit.building:id,property_name']);
 
         match ($params['status'] ?? null) {
-            'expired' => $q->whereDate('lease_end_date', '<', $t),
+            'expired' => $q->ended($today),
             'upcoming' => $q->whereDate('lease_end_date', '>=', $t)->whereDate('lease_start_date', '>', $t),
-            'expiring' => $q->whereDate('lease_start_date', '<=', $t)->whereDate('lease_end_date', '>=', $t)->whereDate('lease_end_date', '<=', $t30),
-            'active' => $q->whereDate('lease_start_date', '<=', $t)->whereDate('lease_end_date', '>', $t30),
+            'expiring' => $q->runningOn($today)->termEndingBetween($today, $t30),
+            'active' => $q->runningOn($today)->whereNot(fn ($q) => $q->termEndingBetween($today, $t30)),
             default => null,
         };
 
@@ -108,14 +108,13 @@ class LeasingLeasesDataset extends RealEstateDataset
             $q->where('tenant_id', $params['tenant_id']);
         }
         if (isset($params['expiring_within_days'])) {
-            $q->whereDate('lease_end_date', '>=', $t)
-                ->whereDate('lease_end_date', '<=', $today->copy()->addDays((int) $params['expiring_within_days'])->toDateString());
+            $q->termEndingBetween($today, $today->copy()->addDays((int) $params['expiring_within_days']));
         }
 
         $q->orderBy('lease_end_date');
         $total = (clone $q)->count();
 
-        $rows = $q->limit($limit)->get()->map(fn (LeaseContract $l) => self::row($l, $today));
+        $rows = $q->withReplaced()->limit($limit)->get()->sortBy('current_end_date')->values()->map(fn (LeaseContract $l) => self::row($l, $today));
 
         return DataFrame::make($this->columns(), $rows, ['total_matching' => $total, 'truncated' => $total > $limit, 'as_of_date' => $t]);
     }
@@ -130,14 +129,14 @@ class LeasingLeasesDataset extends RealEstateDataset
             'building' => $l->propertyUnit?->building?->property_name ?? $l->property_name,
             'unit' => $l->propertyUnit?->unit_name ?? $l->unit,
             'start_date' => $l->lease_start_date,
-            'end_date' => $l->lease_end_date,
+            'end_date' => $l->current_end_date,
             'rent_per_month' => $l->rent_per_month,
             'annual_rent' => $l->rent_per_month !== null ? Decimal::mul($l->rent_per_month, 12) : null,
             'security_deposit' => $l->security_deposit,
             'ewa_cap' => $l->ewa_cap,
             'status' => $l->status,
-            'days_to_expiry' => $l->lease_end_date ? (int) $today->diffInDays($l->lease_end_date, false) : null,
-            'renews_automatically' => ! $l->isTerminated(),
+            'days_to_expiry' => $l->current_end_date ? (int) $today->diffInDays($l->current_end_date, false) : null,
+            'renews_automatically' => $l->renews(),
             'terminated_on' => $l->terminated_on,
         ];
     }

@@ -74,6 +74,7 @@ class BuildingController extends Controller
         $units = $building->units()->with(['floor', 'activeContract.tenant.invoices'])->orderBy('unit_name')->get();
 
         $contracts = LeaseContract::where('property_code', $building->property_code)
+            ->withReplaced()
             ->with('tenant')
             ->orderByDesc('lease_start_date')
             ->get();

@@ -92,9 +92,9 @@ class DashboardAnalyticsService
             ->mapWithKeys(fn ($status) => [$status => $contracts->where('status', $status)->count()]);
 
         $upcomingExpirations = $contracts
-            ->filter(fn ($c) => in_array($c->status, ['active', 'expiring'], true) && $c->lease_end_date)
-            ->filter(fn ($c) => $c->lease_end_date->greaterThanOrEqualTo($today) && $c->lease_end_date->lessThanOrEqualTo($today->copy()->addDays(60)))
-            ->sortBy('lease_end_date')
+            ->filter(fn ($c) => in_array($c->status, ['active', 'expiring'], true) && $c->current_end_date)
+            ->filter(fn ($c) => $c->current_end_date->greaterThanOrEqualTo($today) && $c->current_end_date->lessThanOrEqualTo($today->copy()->addDays(60)))
+            ->sortBy('current_end_date')
             ->take(6)
             ->values();
 
@@ -134,8 +134,7 @@ class DashboardAnalyticsService
         $occupiedUnits = $building->occupiedUnits()->count();
 
         $tenantCount = LeaseContract::whereIn('unit_id', $building->units()->pluck('id'))
-            ->whereDate('lease_start_date', '<=', $today)
-            ->whereDate('lease_end_date', '>=', $today)
+            ->runningOn($today)
             ->distinct('tenant_id')
             ->count('tenant_id');
 

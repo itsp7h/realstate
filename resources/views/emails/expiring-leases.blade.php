@@ -32,7 +32,7 @@
         <td style="padding:9px 10px; border-bottom:1px solid #E2E8F0; font-size:12px; font-weight:700; color:#111827; font-family:Arial, Helvetica, sans-serif;">{{ $lease->lease_agreement_no ?: '#' . $lease->id }}</td>
         <td style="padding:9px 10px; border-bottom:1px solid #E2E8F0; font-size:12px; color:#111827; font-family:Arial, Helvetica, sans-serif;">{{ $lease->tenant_name }}</td>
         <td style="padding:9px 10px; border-bottom:1px solid #E2E8F0; font-size:12px; color:#475569; font-family:Arial, Helvetica, sans-serif;">{{ $lease->unit ?: '—' }}</td>
-        <td align="right" style="padding:9px 10px; border-bottom:1px solid #E2E8F0; font-size:12px; font-weight:700; color:#111827; white-space:nowrap; font-family:Arial, Helvetica, sans-serif;">{{ $lease->lease_end_date->format('d M Y') }}@if($lease->terminated_on)<br><span style="font-weight:400; color:#B91C1C;">terminated</span>@else<br><span style="font-weight:400; color:#475569;">then renews</span>@endif</td>
+        <td align="right" style="padding:9px 10px; border-bottom:1px solid #E2E8F0; font-size:12px; font-weight:700; color:#111827; white-space:nowrap; font-family:Arial, Helvetica, sans-serif;">{{ $lease->current_end_date->format('d M Y') }}@if($lease->terminated_on)<br><span style="font-weight:400; color:#B91C1C;">terminated</span>@elseif(! $lease->renews())<br><span style="font-weight:400; color:#475569;">replaced</span>@else<br><span style="font-weight:400; color:#475569;">then renews</span>@endif</td>
     </tr>
     @endforeach
 </table>
