@@ -115,7 +115,7 @@
         </a>
         @if($terminated)
             <form method="POST" action="{{ route('lease-contracts.reinstate', $leaseContract) }}"
-                  onsubmit="return confirm('Cancel the termination? The contract will start renewing automatically again.')" style="display:inline;">
+                  onsubmit="return confirm('Cancel the termination? The original end dates come back and the contract renews automatically again.')" style="display:inline;">
                 @csrf @method('DELETE')
                 <button type="submit" class="btn btn-outline">
                     <i class="fa-solid fa-rotate-left"></i> Cancel termination

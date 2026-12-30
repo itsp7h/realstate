@@ -148,14 +148,29 @@ class LeaseContractController extends Controller
     }
 
     /**
-     * Undo a termination. The contract goes back to renewing by itself.
+     * Undo a termination. The contract gets its dates back and renews again,
+     * unless a later contract has taken the unit: two would then be invoiced.
      */
     public function reinstate(LeaseContract $leaseContract)
     {
-        $leaseContract->reinstate();
+        $back = redirect()->route('lease-contracts.show', $leaseContract);
 
-        return redirect()->route('lease-contracts.show', $leaseContract)
-            ->with('success', 'Termination cancelled — the contract will renew automatically again.');
+        if (! $leaseContract->isTerminated()) {
+            return $back->with('error', 'This contract is not terminated.');
+        }
+
+        if ($next = $leaseContract->successor()) {
+            return $back->with('error', 'The termination was not cancelled: contract '
+                .($next->lease_agreement_no ?: '#'.$next->id).' ('.$next->tenant_name.') has taken over this unit from '
+                .$next->lease_start_date->format('d M Y').'.');
+        }
+
+        $restored = $leaseContract->reinstate();
+        $ends     = $leaseContract->current_end_date?->format('d M Y');
+
+        return $back->with('success', $restored
+            ? "Termination cancelled. The current term ends on {$ends}, then the contract renews automatically."
+            : 'Termination cancelled, but the original end dates are no longer on record. Check the lease, rent and service end dates.');
     }
 
     public function destroy(LeaseContract $leaseContract)

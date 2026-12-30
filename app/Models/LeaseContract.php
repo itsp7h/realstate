@@ -308,12 +308,65 @@ class LeaseContract extends Model
     }
 
     /**
-     * Undo a termination entered by mistake. The end date stays where the
-     * termination put it; the next auto-renew run rolls it on from there.
+     * Undo a termination entered by mistake: the contract renews again, and
+     * the end dates the termination overwrote come back.
+     *
+     * A date is restored only while it still holds what the termination set;
+     * one corrected by hand since then is left alone. Returns false when the
+     * old end date is no longer on record (the audit log can be cleared), so
+     * the caller can ask for the dates to be checked.
      */
-    public function reinstate(): void
+    public function reinstate(): bool
     {
-        $this->forceFill(['terminated_on' => null, 'termination_reason' => null])->save();
+        $before  = $this->datesBeforeTermination();
+        $changes = ['terminated_on' => null, 'termination_reason' => null];
+
+        foreach ($before ?? [] as $col => $date) {
+            if ($this->{$col}?->isSameDay($this->terminated_on)) {
+                $changes[$col] = $date;
+            }
+        }
+
+        $this->forceFill($changes)->save();
+
+        return $before !== null;
+    }
+
+    /**
+     * The end dates the current termination replaced, from the audit entry it
+     * left. Only the entry that took the contract from running to terminated
+     * counts, so a termination whose date was changed later still leads back
+     * to the real dates.
+     *
+     * @return array<string, Carbon>|null  null when there is no such entry
+     */
+    private function datesBeforeTermination(): ?array
+    {
+        $entry = AuditLog::query()
+            ->where('entity_type', class_basename($this))
+            ->where('entity_id', $this->getKey())
+            ->where('action', 'updated')
+            ->latest('id')
+            ->get()
+            // getAttribute(), not ->changes: from inside a model that reads
+            // Eloquent's own protected $changes property, not the column.
+            ->map(fn (AuditLog $log) => $log->getAttribute('changes'))
+            ->first(fn (?array $changes) => isset($changes['terminated_on']['to'])
+                && ($changes['terminated_on']['from'] ?? null) === null);
+
+        if ($entry === null) {
+            return null;
+        }
+
+        $dates = [];
+        foreach (['lease_end_date', 'rent_end_date', 'service_end_date'] as $col) {
+            if ($from = $entry[$col]['from'] ?? null) {
+                // Logged as a UTC instant; the day is only right in app time.
+                $dates[$col] = Carbon::parse($from)->setTimezone(config('app.timezone'))->startOfDay();
+            }
+        }
+
+        return $dates;
     }
 
     /**
