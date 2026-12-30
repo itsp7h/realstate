@@ -63,6 +63,15 @@
         flex: none;
     }
 
+    /* Former tenants: folded under the current ones. */
+    .bd-former { border-top: 1px solid var(--card-border); }
+    .bd-former > summary {
+        padding: var(--sp-4); cursor: pointer;
+        font-size: var(--fs-sm); font-weight: 600; color: var(--text-secondary);
+    }
+    .bd-former > summary:hover { color: var(--text-primary); }
+    .bd-former > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
     /* Photo tiles: their own grid, since a thumbnail wants a much smaller
        minimum than a card grid's 240px. */
     .bd-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-4); }
@@ -923,7 +932,7 @@ if (window.pmInitHeroParallax) {
                 <div class="card-header">
                     <div class="card-header-text">
                         <h3 class="card-title">Tenants</h3>
-                        <p class="card-subtitle">Everyone holding an agreement in this building</p>
+                        <p class="card-subtitle">People with a running or upcoming lease in this building</p>
                     </div>
                     <a href="{{ route('tenants.index') }}" class="btn btn-outline btn-sm">All Tenants</a>
                 </div>
@@ -932,9 +941,9 @@ if (window.pmInitHeroParallax) {
                         <div class="entity-list">
                             @foreach($tenants as $t)
                                 @php
-                                    $tenantContracts = $contracts->where('tenant_id', $t->id);
-                                    $activeContracts = $tenantContracts->filter(fn ($c) => in_array($c->status, ['active', 'expiring', 'upcoming'], true))->count();
-                                    $tenantUnits = $tenantContracts->pluck('unit')->filter()->unique()->implode(', ');
+                                    $running = $contracts->where('tenant_id', $t->id)->reject(fn ($c) => $c->status === 'expired');
+                                    $tenantUnits = $running->pluck('unit')->filter()->unique()->implode(', ');
+                                    $movesIn = $running->every(fn ($c) => $c->status === 'upcoming') ? $running->min('lease_start_date') : null;
                                 @endphp
                                 <a href="{{ route('tenants.show', $t) }}" class="entity-row">
                                     <span class="bd-initial" aria-hidden="true">{{ strtoupper(mb_substr($t->name, 0, 1)) }}</span>
@@ -942,16 +951,44 @@ if (window.pmInitHeroParallax) {
                                         <span class="entity-row-title">{{ $t->name }}</span>
                                         <span class="entity-row-sub">{{ $tenantUnits ? 'Unit '.$tenantUnits : 'No unit on file' }} &middot; {{ $t->phone ?? 'No phone' }}</span>
                                     </span>
-                                    <span class="badge {{ $activeContracts > 0 ? 'badge-green' : 'badge-gray' }}">{{ $activeContracts > 0 ? $activeContracts.' active' : 'None active' }}</span>
+                                    @if($movesIn)
+                                        <span class="badge badge-blue">From {{ $movesIn->format('d M Y') }}</span>
+                                    @else
+                                        <span class="badge badge-green">{{ $running->count() }} active</span>
+                                    @endif
                                 </a>
                             @endforeach
                         </div>
                     @else
                         <div class="empty-state">
                             <div class="empty-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></div>
-                            <h4>No tenants yet</h4>
-                            <p>Tenants with lease agreements here will appear automatically.</p>
+                            <h4>No current tenants</h4>
+                            <p>Tenants with a running lease here appear automatically.</p>
                         </div>
+                    @endif
+
+                    {{-- Out of the way, not gone: their contracts and invoices
+                         still belong to this building. --}}
+                    @if($formerTenants->isNotEmpty())
+                        <details class="bd-former">
+                            <summary>Former tenants ({{ $formerTenants->count() }})</summary>
+                            <div class="entity-list">
+                                @foreach($formerTenants as $t)
+                                    @php
+                                        $past = $contracts->where('tenant_id', $t->id);
+                                        $pastUnits = $past->pluck('unit')->filter()->unique()->implode(', ');
+                                    @endphp
+                                    <a href="{{ route('tenants.show', $t) }}" class="entity-row">
+                                        <span class="bd-initial" aria-hidden="true">{{ strtoupper(mb_substr($t->name, 0, 1)) }}</span>
+                                        <span class="entity-row-text">
+                                            <span class="entity-row-title">{{ $t->name }}</span>
+                                            <span class="entity-row-sub">{{ $pastUnits ? 'Was in unit '.$pastUnits : 'No unit on file' }} &middot; {{ $t->phone ?? 'No phone' }}</span>
+                                        </span>
+                                        <span class="badge badge-gray">Left {{ $past->max('lease_end_date')?->format('d M Y') }}</span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </details>
                     @endif
                 </div>
             </div>

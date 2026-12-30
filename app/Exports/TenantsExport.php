@@ -33,6 +33,11 @@ class TenantsExport implements FromQuery, WithHeadings, WithMapping, WithStyles,
             });
         }
 
+        // No view given means everyone: a plain export is the full register.
+        if (in_array($this->filters['view'] ?? null, Tenant::VIEWS, true)) {
+            $q->inView($this->filters['view']);
+        }
+
         if (!empty($this->filters['tenant_type'])) {
             $q->where('tenant_type', $this->filters['tenant_type']);
         }

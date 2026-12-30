@@ -410,7 +410,7 @@ class ImportController extends Controller
 
     public function exportTenants(Request $request, string $format = 'xlsx'): BinaryFileResponse|Response
     {
-        $filters = $request->only(['search', 'tenant_type', 'company_name']);
+        $filters = $request->only(['search', 'tenant_type', 'company_name', 'view']);
         $export  = new TenantsExport($filters);
         $name    = 'tenants-' . now()->format('Y-m-d');
 
@@ -568,7 +568,7 @@ class ImportController extends Controller
         );
 
         if ($imported > 0) AuditLog::record('imported', 'Tenant', null, "{$imported} row(s)");
-        return redirect()->route('tenants.index')
+        return redirect()->route('tenants.index', ['view' => 'none'])
             ->with(['import_type' => 'tenants', 'import_count' => $imported, 'import_errors' => $errors]);
     }
 
