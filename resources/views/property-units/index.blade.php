@@ -181,7 +181,7 @@
             {{-- The chip already says "Occupied" or "Vacant" when one is
                  active, so the pill only earns its place on "All". --}}
             @unless(request('occupancy'))
-                <span class="status-badge {{ $occupied ? 'active' : 'pending' }}">{{ $occupied ? 'Occupied' : 'Vacant' }}</span>
+                <span class="status-badge {{ $occupied ? 'active' : 'overdue' }}">{{ $occupied ? 'Occupied' : 'Vacant' }}</span>
             @endunless
             <i class="fa-solid fa-chevron-right m-row-chevron" aria-hidden="true"></i>
         </a>
@@ -351,8 +351,8 @@
                             </span>
                             <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">{{ $unit->activeContract->tenant_name }}</div>
                         @else
-                            <span class="badge badge-gray">
-                                <i class="fa-regular fa-circle" style="font-size:7px;vertical-align:middle;margin-right:4px;"></i>Vacant
+                            <span class="badge badge-red" style="white-space:nowrap;">
+                                <i class="fa-solid fa-circle" style="font-size:7px;vertical-align:middle;margin-right:4px;"></i>Vacant
                             </span>
                         @endif
                     </td>
