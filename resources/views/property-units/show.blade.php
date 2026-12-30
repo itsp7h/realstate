@@ -436,7 +436,7 @@
         <div class="empty-state">
             <div class="empty-icon"><i class="fa-solid fa-file-contract"></i></div>
             <h4>No contracts found</h4>
-            <p>No lease contracts are linked to this unit's property code.</p>
+            <p>Contracts for this unit will appear here.</p>
         </div>
     @else
     <div class="table-wrap">
@@ -462,7 +462,7 @@
                     };
                 @endphp
                 <tr data-href="{{ route('lease-contracts.show', $contract) }}" onclick="window.location=this.dataset.href">
-                    <td data-label="Agreement No."><span class="badge badge-gold">{{ $contract->agreement_no }}</span></td>
+                    <td data-label="Agreement No."><span class="badge badge-gold">{{ $contract->lease_agreement_no ?: '#'.$contract->id }}</span></td>
                     <td data-label="Tenant">
                         @if($contract->tenant)
                             <div style="font-weight:600;">{{ $contract->tenant->name }}</div>

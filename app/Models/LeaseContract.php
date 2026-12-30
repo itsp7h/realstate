@@ -353,6 +353,33 @@ class LeaseContract extends Model
         };
     }
 
+    /**
+     * Contracts on one unit. The unit link decides; contracts imported without
+     * one are matched by unit name within the same building, since most
+     * buildings have a flat "13".
+     */
+    public function scopeForUnit($query, PropertyUnit $unit)
+    {
+        return $query->where(function ($q) use ($unit) {
+            $q->where('lease_contracts.unit_id', $unit->id);
+
+            if (blank($unit->unit_name) || (blank($unit->property_code) && blank($unit->property_name))) {
+                return;
+            }
+
+            $q->orWhere(fn ($q) => $q
+                ->whereNull('lease_contracts.unit_id')
+                ->where('lease_contracts.unit', $unit->unit_name)
+                ->where(function ($q) use ($unit) {
+                    foreach (['property_code', 'property_name'] as $col) {
+                        if (filled($unit->{$col})) {
+                            $q->orWhere("lease_contracts.{$col}", $unit->{$col});
+                        }
+                    }
+                }));
+        });
+    }
+
     /** Load isReplaced() for every row in the same query. */
     public function scopeWithReplaced($query)
     {

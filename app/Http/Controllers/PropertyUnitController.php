@@ -83,7 +83,7 @@ class PropertyUnitController extends Controller
     {
         $propertyUnit->load(['building', 'floor']);
 
-        $contracts = \App\Models\LeaseContract::withReplaced()->where('property_code', $propertyUnit->property_code)
+        $contracts = \App\Models\LeaseContract::withReplaced()->forUnit($propertyUnit)
             ->with('tenant')
             ->orderByDesc('lease_start_date')
             ->get();
