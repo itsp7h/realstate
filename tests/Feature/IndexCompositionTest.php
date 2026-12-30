@@ -230,7 +230,7 @@ class IndexCompositionTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
         Tenant::create(['name' => 'Unhoused Tenant', 'tenant_type' => 'individual']);
 
-        $this->get(route('tenants.index'))->assertOk()->assertSee('No active lease');
+        $this->get(route('tenants.index', ['view' => 'none']))->assertOk()->assertSee('No active lease');
     }
 
     public function test_the_balance_column_totals_what_is_still_owed(): void

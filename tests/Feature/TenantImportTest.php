@@ -85,7 +85,7 @@ class TenantImportTest extends TestCase
 
         $response = $this->post(route('import.tenants'), ['file' => $file]);
 
-        $response->assertRedirect(route('tenants.index'));
+        $response->assertRedirect(route('tenants.index', ['view' => 'none']));
         $response->assertSessionHas('import_count', 1);
 
         $tenant = Tenant::where('name', 'Ahmed Al-Khalifa')->first();

@@ -85,7 +85,7 @@ class LeaseRenewalReadTimeTest extends TestCase
     {
         $this->lease()->terminate(Carbon::parse('2026-03-31'));
 
-        $this->get(route('buildings.show', $this->building))->assertOk()->assertSee('None active')->assertSee('Terminated');
+        $this->get(route('buildings.show', $this->building))->assertOk()->assertSee('No current tenants')->assertSee('Former tenants (1)')->assertSee('Terminated');
         $this->assertNull($this->unit->activeContract);
     }
 

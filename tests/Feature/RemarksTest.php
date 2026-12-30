@@ -62,7 +62,7 @@ class RemarksTest extends TestCase
             'name'        => 'Gulf Trading WLL',
             'tenant_type' => 'company',
             'remarks'     => 'Invoices must be addressed to the finance office.',
-        ])->assertRedirect(route('tenants.index'));
+        ])->assertRedirect(route('tenants.index', ['view' => 'none']));
 
         $this->assertSame(
             'Invoices must be addressed to the finance office.',

@@ -31,7 +31,7 @@ class TenantTest extends TestCase
             'tenant_type' => 'individual',
         ]);
 
-        $this->get(route('tenants.index'))
+        $this->get(route('tenants.index', ['view' => 'all']))
             ->assertSee('Ahmed Al-Khalifa');
     }
 
@@ -40,7 +40,7 @@ class TenantTest extends TestCase
         Tenant::create(['name' => 'Ahmed Al-Khalifa', 'tenant_type' => 'individual']);
         Tenant::create(['name' => 'Zahra Investments',  'tenant_type' => 'company']);
 
-        $response = $this->get(route('tenants.index', ['search' => 'Zahra']));
+        $response = $this->get(route('tenants.index', ['view' => 'all', 'search' => 'Zahra']));
         $tenants  = $response->viewData('tenants');
 
         $this->assertCount(1, $tenants);
@@ -52,7 +52,7 @@ class TenantTest extends TestCase
         Tenant::create(['name' => 'Ahmed Al-Khalifa', 'tenant_type' => 'individual']);
         Tenant::create(['name' => 'Zahra Investments',  'tenant_type' => 'company']);
 
-        $response = $this->get(route('tenants.index', ['tenant_type' => 'company']));
+        $response = $this->get(route('tenants.index', ['view' => 'all', 'tenant_type' => 'company']));
         $tenants  = $response->viewData('tenants');
 
         $this->assertCount(1, $tenants);
@@ -64,7 +64,7 @@ class TenantTest extends TestCase
         Tenant::create(['name' => 'Bahrain Insurance Co.', 'tenant_type' => 'company', 'company_name' => 'Promoseven']);
         Tenant::create(['name' => 'Zahra Investments', 'tenant_type' => 'company', 'company_name' => 'Al Fajer']);
 
-        $response = $this->get(route('tenants.index', ['company_name' => 'Promoseven']));
+        $response = $this->get(route('tenants.index', ['view' => 'all', 'company_name' => 'Promoseven']));
         $tenants  = $response->viewData('tenants');
 
         $this->assertCount(1, $tenants);
@@ -80,7 +80,7 @@ class TenantTest extends TestCase
             'tenant_type' => 'individual',
         ]);
 
-        $response->assertRedirect(route('tenants.index'));
+        $response->assertRedirect(route('tenants.index', ['view' => 'none']));
         $this->assertDatabaseHas('tenants', [
             'name'        => 'Ahmed Al-Khalifa',
             'tenant_type' => 'individual',
@@ -98,7 +98,7 @@ class TenantTest extends TestCase
             'nationality_country' => 'Bahrain',
         ]);
 
-        $response->assertRedirect(route('tenants.index'));
+        $response->assertRedirect(route('tenants.index', ['view' => 'none']));
         $this->assertDatabaseHas('tenants', [
             'name'                => 'Zahra Investments W.L.L.',
             'tenant_type'         => 'company',
