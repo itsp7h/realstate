@@ -82,8 +82,7 @@ class InvoiceController extends Controller
 
         $contracts = LeaseContract::whereNotNull('rent_per_month')
             ->where('rent_per_month', '>', 0)
-            ->whereDate('lease_start_date', '<=', $lastDay)
-            ->whereDate('lease_end_date',   '>=', $firstDay)
+            ->runningBetween($firstDay, $lastDay)
             ->whereNotNull('tenant_id')
             ->get()
             ->groupBy('tenant_id');

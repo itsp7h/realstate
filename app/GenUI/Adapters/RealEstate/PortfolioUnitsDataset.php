@@ -113,7 +113,7 @@ class PortfolioUnitsDataset extends RealEstateDataset
                 'tenant_id' => $lease?->tenant_id,
                 'tenant' => $lease ? ($lease->tenant?->name ?? $lease->tenant_name) : null,
                 'lease_no' => $lease?->lease_agreement_no,
-                'lease_end' => $lease?->lease_end_date,
+                'lease_end' => $lease?->current_end_date,
                 'contract_rent' => $lease?->rent_per_month,
             ];
         });

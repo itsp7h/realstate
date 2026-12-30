@@ -9,7 +9,7 @@
 @section('page-actions')
     @include('partials.export-menu', [
         'route'  => 'export.tenants',
-        'params' => request()->only(['search','tenant_type','company_name']),
+        'params' => [...request()->only(['search','tenant_type','company_name']), 'view' => $view],
         'sub'    => 'All 7 columns, import-ready',
     ])
     <button type="button" class="btn btn-outline" onclick="openImport_tenants()">
@@ -111,17 +111,21 @@
      screen puts in the actions row. All five are the shared components
      now. ── --}}
 @php
+    $viewLabels = ['current' => 'Current', 'former' => 'Former', 'none' => 'No contract yet', 'all' => 'All'];
+    // Paid and Overdue look at everyone: a tenant who left can still owe rent.
     $tenantFilters = [
-        ['id' => null,      'label' => 'All'],
-        ['id' => 'paid',    'label' => 'Paid'],
-        ['id' => 'overdue', 'label' => 'Overdue'],
+        ...array_map(fn ($v) => ['view' => $v, 'status' => null, 'label' => $viewLabels[$v]], array_keys($viewLabels)),
+        ['view' => 'all', 'status' => 'paid',    'label' => 'Paid'],
+        ['view' => 'all', 'status' => 'overdue', 'label' => 'Overdue'],
     ];
-    $activeStatus = request('status');
+    $activeStatus = request('status') ?: null;
+    // What to say when a search finds people the open list leaves out.
+    $elsewhere = request('search') ? $viewCounts['all'] - $viewCounts[$view] : 0;
     $tenantChips  = array_map(fn ($f) => [
         'label'  => $f['label'],
-        'href'   => route('tenants.index', array_filter(['search' => request('search'), 'status' => $f['id']])),
-        'active' => $activeStatus === $f['id'],
-        'count'  => $f['id'] ? $tenants->total() : null,
+        'href'   => route('tenants.index', array_filter(['search' => request('search'), 'view' => $f['view'], 'status' => $f['status']])),
+        'active' => $activeStatus === $f['status'] && $view === $f['view'],
+        'count'  => $tenants->total(),
     ], $tenantFilters);
 @endphp
 <x-mobile-list
@@ -137,10 +141,10 @@
                  'onclick' => 'openImport_tenants()'],
                 ['icon' => 'fa-file-excel', 'label' => 'Export to Excel',
                  'desc' => 'The list as it is filtered now',
-                 'href' => route('export.tenants', array_merge(request()->only(['search','status','tenant_type']), ['format' => 'xlsx']))],
+                 'href' => route('export.tenants', array_merge(request()->only(['search','tenant_type']), ['view' => $view, 'format' => 'xlsx']))],
                 ['icon' => 'fa-file-pdf', 'label' => 'Export to PDF',
                  'desc' => 'The list as it is filtered now',
-                 'href' => route('export.tenants', array_merge(request()->only(['search','status','tenant_type']), ['format' => 'pdf']))],
+                 'href' => route('export.tenants', array_merge(request()->only(['search','tenant_type']), ['view' => $view, 'format' => 'pdf']))],
             ],
         ],
     ]"
@@ -148,13 +152,13 @@
         'action'      => route('tenants.index'),
         'placeholder' => 'Search tenants or units',
         'aria'        => 'Search tenants',
-        'keep'        => ['status'],
+        'keep'        => ['status', 'view'],
     ]"
     :chips="$tenantChips">
 
     @forelse($tenants as $tenant)
         @php
-            $lease = $tenant->activeLease;
+            $lease = $tenant->activeLease ?? $tenant->upcomingLease;
             $rentStatus = match ($tenant->rentStatus) {
                 'paid'    => 'Paid',
                 'overdue' => 'Overdue',
@@ -167,7 +171,7 @@
             </span>
             <span class="m-row-text">
                 <span class="m-row-title">{{ $tenant->name }}</span>
-                <span class="m-row-sub">{{ $lease?->property_code ?? 'No active lease' }}{{ $lease?->unit ? ' · '.$lease->unit : '' }}</span>
+                <span class="m-row-sub">{{ $lease ? ($lease->property_code ?? $lease->property_name ?? 'Building not set') : 'No active lease' }}{{ $lease?->unit ? ' · '.$lease->unit : '' }}</span>
                 {{-- The chip already says Paid or Overdue when one is
                      active; repeating it on every row says nothing. --}}
                 @if($rentStatus && ! $activeStatus)
@@ -179,11 +183,23 @@
             @endif
             <i class="fa-solid fa-chevron-right m-row-chevron" aria-hidden="true"></i>
         </a>
+        @if($loop->last && $elsewhere > 0)
+            <a href="{{ request()->fullUrlWithQuery(['view' => 'all', 'page' => null]) }}" class="m-row-card">
+                <span class="m-row-text"><span class="m-row-sub">{{ $elsewhere }} more {{ Str::plural('match', $elsewhere) }} outside this list. Search all tenants</span></span>
+                <i class="fa-solid fa-chevron-right m-row-chevron" aria-hidden="true"></i>
+            </a>
+        @endif
     @empty
         <div class="m-empty">
             <div class="m-empty-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></div>
             <div class="m-empty-title">No tenants here</div>
-            <div class="m-empty-sub">Try a different search, or add a tenant.</div>
+            <div class="m-empty-sub">
+                @if($elsewhere > 0)
+                    <a href="{{ request()->fullUrlWithQuery(['view' => 'all', 'page' => null]) }}">{{ $elsewhere }} {{ Str::plural('match', $elsewhere) }} outside this list. Search all tenants</a>
+                @else
+                    Try a different search, or add a tenant.
+                @endif
+            </div>
             <button type="button" class="m-action-btn primary" onclick="openTenantModal()">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i>Add tenant
             </button>
@@ -196,23 +212,30 @@
     <div class="stat-card">
         <div class="stat-card-top">
             <span class="stat-icon gold"><i class="fa-solid fa-users"></i></span>
-            <span class="stat-lbl">Total Tenants</span>
+            <span class="stat-lbl">Current Tenants</span>
         </div>
-        <div class="stat-val">{{ $tenants->total() }}</div>
+        <div class="stat-val">{{ $stats['current'] }}</div>
     </div>
     <div class="stat-card">
         <div class="stat-card-top">
             <span class="stat-icon green"><i class="fa-solid fa-user"></i></span>
-            <span class="stat-lbl">Individuals</span>
+            <span class="stat-lbl">Current Individuals</span>
         </div>
-        <div class="stat-val">{{ $stats['individual'] ?? 0 }}</div>
+        <div class="stat-val">{{ $stats['individual'] }}</div>
     </div>
     <div class="stat-card">
         <div class="stat-card-top">
             <span class="stat-icon blue"><i class="fa-solid fa-building-user"></i></span>
-            <span class="stat-lbl">Companies</span>
+            <span class="stat-lbl">Current Companies</span>
         </div>
-        <div class="stat-val">{{ $stats['company'] ?? 0 }}</div>
+        <div class="stat-val">{{ $stats['company'] }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-card-top">
+            <span class="stat-icon gray"><i class="fa-solid fa-clock-rotate-left"></i></span>
+            <span class="stat-lbl">Former Tenants</span>
+        </div>
+        <div class="stat-val">{{ $stats['former'] }}</div>
     </div>
 </div>
 
@@ -226,6 +249,14 @@
                 <label>Search</label>
                 <input type="text" name="search" value="{{ request('search') }}"
                     placeholder="Name, email, ID / CR number…">
+            </div>
+            <div class="filter-group">
+                <label for="tenantView">Show</label>
+                <select name="view" id="tenantView">
+                    @foreach(['current' => 'Current tenants', 'former' => 'Former tenants', 'none' => 'No contract yet', 'all' => 'All tenants'] as $v => $viewLabel)
+                        <option value="{{ $v }}" {{ $view === $v ? 'selected' : '' }}>{{ $viewLabel }}</option>
+                    @endforeach
+                </select>
             </div>
             <div class="filter-group">
                 <label>Tenant Type</label>
@@ -247,7 +278,7 @@
             </div>
             @endif
             <div class="filter-actions">
-                @if(request()->hasAny(['search','tenant_type','company_name']))
+                @if(request()->hasAny(['search','tenant_type','company_name']) || $view !== 'current')
                     <a href="{{ route('tenants.index') }}" class="btn btn-outline btn-sm">
                         <i class="fa-solid fa-xmark"></i> Clear
                     </a>
@@ -256,8 +287,8 @@
         </div>
     </form>
 
-    {{-- The filtered list. The stat cards above it count every tenant,
-         not the filtered page, so they stay put. --}}
+    {{-- The filtered list. The stat cards above it are whole-register
+         totals, not the filtered page, so they stay put. --}}
     <div id="tenants-results" data-live-results>
 
     <div class="table-wrap">
@@ -276,7 +307,7 @@
             <tbody>
                 @forelse($tenants as $tenant)
                 @php
-                    $lease   = $tenant->activeLease;
+                    $lease   = $tenant->activeLease ?? $tenant->upcomingLease;
                     $balance = (float) $tenant->invoices->sum(fn ($i) => $i->balance_due);
                     $overdue = $tenant->invoices->contains(fn ($i) => $i->status === 'overdue');
                 @endphp
@@ -308,10 +339,10 @@
                         @endif
                     </td>
                     <td>
-                        @if($lease && $lease->lease_end_date)
-                            <div class="cell-title">{{ $lease->lease_end_date->format('d M Y') }}</div>
+                        @if($lease && $lease->current_end_date)
+                            <div class="cell-title">{{ $lease->current_end_date->format('d M Y') }}</div>
                             <div class="cell-sub {{ $lease->status === 'expiring' ? 'val-warning' : '' }}">
-                                {{ $lease->lease_end_date->diffForHumans() }}
+                                {{ $lease->current_end_date->diffForHumans() }}
                             </div>
                         @else
                             <span class="cell-muted">—</span>
@@ -327,9 +358,9 @@
                         @if($overdue)
                             <span class="status-badge overdue">Overdue</span>
                         @elseif($lease)
-                            <span class="status-badge {{ $lease->status }}">{{ ucfirst($lease->status) }}</span>
+                            <span class="status-badge {{ $lease->status }}">{{ $lease->status_label }}</span>
                         @else
-                            <span class="status-badge draft">No lease</span>
+                            <span class="status-badge draft">{{ $tenant->lease_contracts_exists ? 'Former' : 'No lease' }}</span>
                         @endif
                     </td>
                     <td class="col-actions" onclick="event.stopPropagation()">
@@ -363,6 +394,9 @@
         <div class="result-count">
             Showing <strong>{{ $tenants->firstItem() ?? 0 }}–{{ $tenants->lastItem() ?? 0 }}</strong>
             of <strong>{{ $tenants->total() }}</strong> tenants
+            @if($elsewhere > 0)
+                &middot; <a href="{{ request()->fullUrlWithQuery(['view' => 'all', 'page' => null]) }}">{{ $elsewhere }} more {{ Str::plural('match', $elsewhere) }} outside this list</a>
+            @endif
         </div>
         {{ $tenants->links() }}
     </div>

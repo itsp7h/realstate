@@ -96,12 +96,12 @@ class LeaseContractTest extends TestCase
             'lease_start_date'   => now()->subMonths(6)->format('Y-m-d'),
             'lease_end_date'     => now()->addMonths(6)->format('Y-m-d'),
         ]));
-        // expired
+        // over: terminated, so it does not renew
         LeaseContract::create($this->minimalData([
             'lease_agreement_no' => 'LA-EXPIRED',
             'lease_start_date'   => '2020-01-01',
             'lease_end_date'     => '2021-01-01',
-        ]));
+        ]))->terminate(now()->setDate(2021, 1, 1));
 
         $response  = $this->get(route('lease-contracts.index', ['status' => 'active']));
         $contracts = $response->viewData('contracts');
@@ -392,7 +392,7 @@ class LeaseContractTest extends TestCase
             'lease_agreement_no' => 'LA-TEST-002',
             'lease_start_date' => now()->subYear()->format('Y-m-d'),
             'lease_end_date'   => now()->subMonth()->format('Y-m-d'),
-        ]));
+        ]))->terminate(now()->subMonth());
 
         $response = $this->getJson(route('lease-contracts.active-for-tenant', $tenant));
         $response->assertStatus(200);

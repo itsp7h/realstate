@@ -245,6 +245,7 @@ class DashboardAnalyticsServiceTest extends TestCase
             'unit_id' => $unitB->id, 'unit' => 'Flat 2',
             'lease_start_date' => now()->subYear()->format('Y-m-d'), 'lease_end_date' => now()->subMonth()->format('Y-m-d'),
         ]);
+        $expiredContract->terminate(now()->subMonth()->startOfDay());
         $contracts = collect([$activeContract, $expiredContract]);
         $units = PropertyUnit::whereIn('id', [$unitA->id, $unitB->id])->with('activeContract')->get();
 

@@ -142,13 +142,13 @@ class LiveFilterTest extends TestCase
         Tenant::create(['name' => 'Muharraq Auto Care W.L.L.', 'tenant_type' => 'company']);
         Tenant::create(['name' => 'Golden Dune Interiors W.L.L.', 'tenant_type' => 'company']);
 
-        $all = $this->get(route('tenants.index'))->assertOk();
+        $all = $this->get(route('tenants.index', ['view' => 'all']))->assertOk();
         $all->assertSee('Muharraq Auto Care W.L.L.');
         $all->assertSee('Golden Dune Interiors W.L.L.');
 
         // The request the handler actually makes.
         $hit = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
-            ->get(route('tenants.index', ['search' => 'Muharraq']))
+            ->get(route('tenants.index', ['view' => 'all', 'search' => 'Muharraq']))
             ->assertOk();
 
         // Same container, so there is something to swap in…

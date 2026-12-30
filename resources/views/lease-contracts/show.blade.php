@@ -67,20 +67,15 @@
         <div class="contract-meta">
             @php
                 $terminated = $leaseContract->isTerminated();
-                $statusMap = [
-                    'active'   => ['class'=>'active',   'icon'=>'fa-circle-check',   'label'=>'Active'],
-                    'expiring' => $terminated
-                        ? ['class'=>'expiring', 'icon'=>'fa-circle-exclamation','label'=>'Ending soon']
-                        : ['class'=>'expiring', 'icon'=>'fa-rotate','label'=>'Renews soon'],
-                    'expired'  => $terminated
-                        ? ['class'=>'expired',  'icon'=>'fa-circle-xmark',   'label'=>'Terminated']
-                        : ['class'=>'expired',  'icon'=>'fa-circle-xmark',   'label'=>'Ended'],
-                    'upcoming' => ['class'=>'upcoming', 'icon'=>'fa-circle-arrow-right','label'=>'Upcoming'],
-                ];
-                $s = $statusMap[$leaseContract->status] ?? $statusMap['expired'];
+                $statusIcon = match ($leaseContract->status) {
+                    'active'   => 'fa-circle-check',
+                    'expiring' => $leaseContract->renews() ? 'fa-rotate' : 'fa-circle-exclamation',
+                    'upcoming' => 'fa-circle-arrow-right',
+                    default    => 'fa-circle-xmark',
+                };
             @endphp
-            <span class="status-badge {{ $s['class'] }}">
-                <i class="fa-solid {{ $s['icon'] }}"></i> {{ $s['label'] }}
+            <span class="status-badge {{ $leaseContract->status }}">
+                <i class="fa-solid {{ $statusIcon }}"></i> {{ $leaseContract->status_label }}
             </span>
             @if($leaseContract->property_name)
                 <span style="font-size:13px;color:var(--text-muted);">
@@ -96,7 +91,7 @@
         @if($leaseContract->lease_start_date && $leaseContract->lease_end_date)
         @php
             $start = $leaseContract->lease_start_date->timestamp;
-            $end   = $leaseContract->lease_end_date->timestamp;
+            $end   = $leaseContract->current_end_date->timestamp;
             $now   = now()->timestamp;
             $total = max($end - $start, 1);
             $elapsed = min(max($now - $start, 0), $total);
@@ -109,7 +104,7 @@
             <div class="lease-progress-labels">
                 <span>{{ $leaseContract->lease_start_date->format('d M Y') }}</span>
                 <span>{{ $pct }}% elapsed</span>
-                <span>{{ $leaseContract->lease_end_date->format('d M Y') }}</span>
+                <span>{{ $leaseContract->current_end_date->format('d M Y') }}</span>
             </div>
         </div>
         @endif
@@ -120,7 +115,7 @@
         </a>
         @if($terminated)
             <form method="POST" action="{{ route('lease-contracts.reinstate', $leaseContract) }}"
-                  onsubmit="return confirm('Cancel the termination? The contract will start renewing automatically again.')" style="display:inline;">
+                  onsubmit="return confirm('Cancel the termination? The original end dates come back and the contract renews automatically again.')" style="display:inline;">
                 @csrf @method('DELETE')
                 <button type="submit" class="btn btn-outline">
                     <i class="fa-solid fa-rotate-left"></i> Cancel termination
@@ -268,7 +263,7 @@
     <div class="card-body">
         @php
             $termMonths = $leaseContract->termMonths();
-            $endDate    = $leaseContract->lease_end_date;
+            $endDate    = $leaseContract->current_end_date;
             $hasEnded   = $endDate && $endDate->lt(today());
         @endphp
         @if($terminated)
@@ -285,7 +280,7 @@
                     @endif
                 </div>
             </div>
-        @elseif($endDate && ! $hasEnded)
+        @elseif($endDate && $leaseContract->renews() && ! $hasEnded)
             <div class="alert alert-info lease-outlook" role="status">
                 <i class="fa-solid fa-rotate" aria-hidden="true"></i>
                 <div>
@@ -302,11 +297,6 @@
                     from {{ $next->lease_start_date->format('d M Y') }}, so this one does not renew.
                 </div>
             </div>
-        @elseif($endDate)
-            <div class="alert alert-info lease-outlook" role="status">
-                <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-                <div>This contract is due to renew. The daily renewal run will extend it by {{ $termMonths }} {{ Str::plural('month', $termMonths) }}.</div>
-            </div>
         @endif
         <div class="detail-grid">
 
@@ -320,15 +310,15 @@
                 <div class="detail-value">{{ $endDate?->format('d M Y') ?? '—' }}</div>
             </div>
 
-            @if($leaseContract->renewal_count > 0)
+            @if($leaseContract->current_renewal_count > 0)
             <div class="detail-item">
                 <div class="detail-label">Originally Signed To</div>
-                <div class="detail-value">{{ $leaseContract->original_lease_end_date?->format('d M Y') ?? '—' }}</div>
+                <div class="detail-value">{{ ($leaseContract->original_lease_end_date ?? $leaseContract->lease_end_date)?->format('d M Y') ?? '—' }}</div>
             </div>
 
             <div class="detail-item">
                 <div class="detail-label">Renewed</div>
-                <div class="detail-value">{{ $leaseContract->renewal_count }} {{ Str::plural('time', $leaseContract->renewal_count) }}</div>
+                <div class="detail-value">{{ $leaseContract->current_renewal_count }} {{ Str::plural('time', $leaseContract->current_renewal_count) }}</div>
             </div>
             @endif
 
@@ -388,7 +378,7 @@
 
             <div class="detail-item">
                 <div class="detail-label">Rent End</div>
-                <div class="detail-value {{ !$leaseContract->rent_end_date ? 'is-empty' : '' }}">{{ $leaseContract->rent_end_date?->format('d M Y') ?? '—' }}</div>
+                <div class="detail-value {{ !$leaseContract->current_rent_end_date ? 'is-empty' : '' }}">{{ $leaseContract->current_rent_end_date?->format('d M Y') ?? '—' }}</div>
             </div>
 
         </div>
@@ -428,7 +418,7 @@
 
             <div class="detail-item">
                 <div class="detail-label">Service End</div>
-                <div class="detail-value {{ !$leaseContract->service_end_date ? 'is-empty' : '' }}">{{ $leaseContract->service_end_date?->format('d M Y') ?? '—' }}</div>
+                <div class="detail-value {{ !$leaseContract->current_service_end_date ? 'is-empty' : '' }}">{{ $leaseContract->current_service_end_date?->format('d M Y') ?? '—' }}</div>
             </div>
 
         </div>

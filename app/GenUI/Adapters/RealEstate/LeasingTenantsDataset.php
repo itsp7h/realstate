@@ -83,8 +83,7 @@ class LeasingTenantsDataset extends RealEstateDataset
             $q->where('tenant_type', $type);
         }
         if (isset($params['has_active_lease'])) {
-            $today = now()->toDateString();
-            $cond = fn ($l) => $l->whereDate('lease_start_date', '<=', $today)->whereDate('lease_end_date', '>=', $today);
+            $cond = fn ($l) => $l->runningOn();
             $params['has_active_lease'] ? $q->whereHas('leaseContracts', $cond) : $q->whereDoesntHave('leaseContracts', $cond);
         }
 

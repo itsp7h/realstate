@@ -74,12 +74,18 @@ class BuildingController extends Controller
         $units = $building->units()->with(['floor', 'activeContract.tenant.invoices'])->orderBy('unit_name')->get();
 
         $contracts = LeaseContract::where('property_code', $building->property_code)
+            ->withReplaced()
             ->with('tenant')
             ->orderByDesc('lease_start_date')
             ->get();
 
         // Unique tenants derived from contracts for this building
         $tenants = $contracts->pluck('tenant')->filter()->unique('id')->values();
+
+        // Who lives here now, and who used to. A contract that is not over
+        // keeps its tenant in the first group.
+        $currentTenantIds = $contracts->reject(fn (LeaseContract $c) => $c->status === 'expired')->pluck('tenant_id')->filter()->unique();
+        [$tenants, $formerTenants] = $tenants->partition(fn ($t) => $currentTenantIds->contains($t->id));
 
         $dashboard = $this->analytics->buildingDashboard($building, $units, $contracts, Carbon::today()->year);
 
@@ -153,7 +159,7 @@ class BuildingController extends Controller
         $showAllFloorId = $request->integer('show_all_floor') ?: null;
 
         return view('buildings.show', compact(
-            'building', 'floors', 'units', 'contracts', 'tenants', 'dashboard',
+            'building', 'floors', 'units', 'contracts', 'tenants', 'formerTenants', 'dashboard',
             'floorGroups', 'unitSearch', 'unitFilter', 'showAllFloorId'
         ));
     }

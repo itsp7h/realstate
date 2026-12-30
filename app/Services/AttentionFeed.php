@@ -81,8 +81,7 @@ class AttentionFeed
             }
 
             $expiring = LeaseContract::query()
-                ->whereDate('lease_end_date', '>=', Carbon::today())
-                ->whereDate('lease_end_date', '<=', Carbon::today()->addDays(self::EXPIRING_DAYS))
+                ->termEndingBetween(Carbon::today(), Carbon::today()->addDays(self::EXPIRING_DAYS))
                 ->count();
 
             if ($expiring > 0) {
@@ -90,8 +89,8 @@ class AttentionFeed
                     'key'   => 'expiring-leases',
                     'icon'  => 'fa-file-contract',
                     'tone'  => 'warning',
-                    'title' => $expiring.' '.($expiring === 1 ? 'lease' : 'leases').' ending soon',
-                    'sub'   => 'Within the next '.self::EXPIRING_DAYS.' days — renew or let lapse',
+                    'title' => $expiring.' '.($expiring === 1 ? 'lease term' : 'lease terms').' ending soon',
+                    'sub'   => 'Within the next '.self::EXPIRING_DAYS.' days. They renew unless terminated.',
                     'url'   => route('lease-contracts.index', ['status' => 'expiring']),
                     'count' => $expiring,
                 ];

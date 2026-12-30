@@ -10,7 +10,15 @@ class UpdateLeaseContractRequest extends FormRequest
 
     public function rules(): array
     {
-        $id = $this->route('lease_contract')->id;
+        $lease = $this->route('lease_contract');
+        $id    = $lease->id;
+
+        // A terminated contract stays ended: moving its end date later would
+        // bring it back to life while it is still marked as terminated.
+        $endDateRules = ['required', 'date', 'after:lease_start_date'];
+        if ($lease->isTerminated()) {
+            $endDateRules[] = 'before_or_equal:'.$lease->terminated_on->toDateString();
+        }
 
         return [
             'date'                     => ['required', 'date'],
@@ -27,7 +35,7 @@ class UpdateLeaseContractRequest extends FormRequest
             'description'              => ['nullable', 'in:Fitted,Shell & Core,Semi-Fitted'],
             'remarks'                  => ['nullable', 'string', 'max:500'],
             'lease_start_date'         => ['required', 'date'],
-            'lease_end_date'           => ['required', 'date', 'after:lease_start_date'],
+            'lease_end_date'           => $endDateRules,
             'lease_break_date'         => ['nullable', 'date', 'after_or_equal:lease_start_date', 'before_or_equal:lease_end_date'],
             'notice_period'            => ['nullable', 'string', 'max:50'],
             'rental_income_ledger'     => ['nullable', 'string', 'max:50'],
@@ -50,6 +58,9 @@ class UpdateLeaseContractRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'lease_end_date.before_or_equal' => 'This contract was terminated on '
+                .$this->route('lease_contract')->terminated_on?->format('d M Y')
+                .'. Cancel the termination before moving the end date later.',
             'vat_rate.max' => 'VAT rate cannot exceed 100%.',
             'vat_rate.min' => 'VAT rate cannot be negative.',
         ];

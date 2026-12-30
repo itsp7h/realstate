@@ -37,10 +37,9 @@ class LeaseContractController extends Controller
 
         if ($status = $request->input('status')) {
             match ($status) {
-                'active'   => $query->where('lease_end_date', '>=', $asOf)
-                                    ->where('lease_start_date', '<=', $asOf),
-                'expiring' => $query->whereBetween('lease_end_date', [$asOf, $asOf->copy()->addDays(30)]),
-                'expired'  => $query->where('lease_end_date', '<', $asOf),
+                'active'   => $query->runningOn($asOf),
+                'expiring' => $query->termEndingBetween($asOf, $asOf->copy()->addDays(30)),
+                'expired'  => $query->ended($asOf),
                 'upcoming' => $query->where('lease_start_date', '>', $asOf),
                 'terminated' => $query->whereNotNull('terminated_on'),
                 default    => null,
@@ -53,13 +52,13 @@ class LeaseContractController extends Controller
             $query->orderByDesc('lease_start_date');
         }
 
-        $contracts = $query->paginate(15)->withQueryString();
+        $contracts = $query->withReplaced()->paginate(15)->withQueryString();
 
         $stats = [
             'total'    => LeaseContract::count(),
-            'active'   => LeaseContract::where('lease_end_date', '>=', $asOf)->where('lease_start_date', '<=', $asOf)->count(),
-            'expiring' => LeaseContract::whereBetween('lease_end_date', [$asOf, $asOf->copy()->addDays(30)])->count(),
-            'expired'  => LeaseContract::where('lease_end_date', '<', $asOf)->count(),
+            'active'   => LeaseContract::runningOn($asOf)->count(),
+            'expiring' => LeaseContract::termEndingBetween($asOf, $asOf->copy()->addDays(30))->count(),
+            'expired'  => LeaseContract::ended($asOf)->count(),
         ];
 
         $propertyCodes = LeaseContract::select('property_code')
@@ -96,7 +95,7 @@ class LeaseContractController extends Controller
         }
 
         $contract = LeaseContract::create($data);
-        $ended    = $this->endReplacedContracts($contract);
+        $ended    = $contract->endReplaced();
 
         $message = 'Lease contract created successfully.';
         if ($ended->isNotEmpty()) {
@@ -149,41 +148,29 @@ class LeaseContractController extends Controller
     }
 
     /**
-     * Undo a termination. The contract renews again from the next daily run.
+     * Undo a termination. The contract gets its dates back and renews again,
+     * unless a later contract has taken the unit: two would then be invoiced.
      */
     public function reinstate(LeaseContract $leaseContract)
     {
-        $leaseContract->reinstate();
+        $back = redirect()->route('lease-contracts.show', $leaseContract);
 
-        return redirect()->route('lease-contracts.show', $leaseContract)
-            ->with('success', 'Termination cancelled — the contract will renew automatically again.');
-    }
-
-    /**
-     * A new contract on a unit replaces whatever was rolling over there: the
-     * earlier contracts still running on the new one's start date end the
-     * day before it.
-     */
-    private function endReplacedContracts(LeaseContract $contract): \Illuminate\Support\Collection
-    {
-        if (! $contract->lease_start_date) {
-            return collect();
+        if (! $leaseContract->isTerminated()) {
+            return $back->with('error', 'This contract is not terminated.');
         }
 
-        $start = $contract->lease_start_date->toDateString();
+        if ($next = $leaseContract->successor()) {
+            return $back->with('error', 'The termination was not cancelled: contract '
+                .($next->lease_agreement_no ?: '#'.$next->id).' ('.$next->tenant_name.') has taken over this unit from '
+                .$next->lease_start_date->format('d M Y').'.');
+        }
 
-        return LeaseContract::query()
-            ->whereKeyNot($contract->id)
-            ->whereNull('terminated_on')
-            ->whereDate('lease_start_date', '<', $start)
-            ->whereDate('lease_end_date', '>=', $start)
-            ->get()
-            ->filter(fn (LeaseContract $old) => $old->successor()?->is($contract) ?? false)
-            ->each(fn (LeaseContract $old) => $old->terminate(
-                $contract->lease_start_date->copy()->subDay(),
-                'Replaced by '.($contract->lease_agreement_no ?: 'contract #'.$contract->id)
-            ))
-            ->values();
+        $restored = $leaseContract->reinstate();
+        $ends     = $leaseContract->current_end_date?->format('d M Y');
+
+        return $back->with('success', $restored
+            ? "Termination cancelled. The current term ends on {$ends}, then the contract renews automatically."
+            : 'Termination cancelled, but the original end dates are no longer on record. Check the lease, rent and service end dates.');
     }
 
     public function destroy(LeaseContract $leaseContract)
@@ -209,8 +196,8 @@ class LeaseContractController extends Controller
             })
             ->orderBy('tenant_name')
             ->limit(15)
-            ->get(['id', 'lease_agreement_no', 'tenant_name', 'property_name', 'unit',
-                   'lease_start_date', 'lease_end_date', 'rent_per_month', 'ewa_cap']);
+            ->withReplaced()
+            ->get();
 
         return response()->json($contracts->map(fn($c) => [
             'id'             => $c->id,
@@ -220,7 +207,7 @@ class LeaseContractController extends Controller
             'unit'           => $c->unit ?? '',
             'agreement_no'   => $c->lease_agreement_no ?? '',
             'start'          => $c->lease_start_date ? \Carbon\Carbon::parse($c->lease_start_date)->format('d M Y') : '',
-            'end'            => $c->lease_end_date   ? \Carbon\Carbon::parse($c->lease_end_date)->format('d M Y')   : '',
+            'end'            => $c->current_end_date?->format('d M Y') ?? '',
             'rent'           => $c->rent_per_month   ? number_format((float)$c->rent_per_month, 3) : '',
             'ewa_cap'        => $c->ewa_cap           ? number_format((float)$c->ewa_cap, 3) : '',
         ]));
@@ -231,11 +218,8 @@ class LeaseContractController extends Controller
      */
     public function activeForTenant(Tenant $tenant): JsonResponse
     {
-        $today = Carbon::today();
-
         $contracts = LeaseContract::where('tenant_id', $tenant->id)
-            ->whereDate('lease_start_date', '<=', $today)
-            ->whereDate('lease_end_date', '>=', $today)
+            ->runningOn()
             ->orderBy('property_name')
             ->get(['id', 'lease_agreement_no', 'property_name', 'property_code', 'unit', 'rent_per_month', 'vat_enabled', 'vat_rate']);
 
@@ -267,7 +251,8 @@ class LeaseContractController extends Controller
             })
             ->orderByDesc('lease_start_date')
             ->limit(15)
-            ->get(['id', 'lease_agreement_no', 'property_name', 'property_code', 'unit', 'rent_per_month', 'lease_start_date', 'lease_end_date', 'vat_enabled', 'vat_rate']);
+            ->withReplaced()
+            ->get();
 
         return response()->json($contracts->map(fn ($c) => [
             'id'                 => $c->id,
@@ -276,7 +261,7 @@ class LeaseContractController extends Controller
             'lease_agreement_no' => $c->lease_agreement_no ?? '',
             'amount'             => $c->rent_per_month ? number_format((float) $c->rent_per_month, 3, '.', '') : '',
             'start'              => $c->lease_start_date ? Carbon::parse($c->lease_start_date)->format('d M Y') : '',
-            'end'                => $c->lease_end_date   ? Carbon::parse($c->lease_end_date)->format('d M Y')   : '',
+            'end'                => $c->current_end_date?->format('d M Y') ?? '',
             'vat_rate'           => $c->effective_vat_rate,
         ]));
     }

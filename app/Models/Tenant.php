@@ -50,10 +50,33 @@ class Tenant extends Model
 
     public function activeLease(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
-        $today = \Carbon\Carbon::today()->toDateString();
+        return $this->hasOne(LeaseContract::class)->runningOn();
+    }
+
+    /** The next contract, for someone who has signed but not moved in yet. */
+    public function upcomingLease(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
         return $this->hasOne(LeaseContract::class)
-            ->whereDate('lease_start_date', '<=', $today)
-            ->whereDate('lease_end_date', '>=', $today);
+            ->whereDate('lease_start_date', '>', \Carbon\Carbon::today()->toDateString())
+            ->orderBy('lease_start_date');
+    }
+
+    /** The groups the tenants list can show; the first is where it opens. */
+    public const VIEWS = ['current', 'former', 'none', 'all'];
+
+    /**
+     * current: in a flat, or signed to move into one.
+     * former:  held contracts, and every one is over.
+     * none:    on file, but never had a contract.
+     */
+    public function scopeInView($query, string $view)
+    {
+        return match ($view) {
+            'current' => $query->where(fn ($q) => $q->whereHas('activeLease')->orWhereHas('upcomingLease')),
+            'former'  => $query->whereHas('leaseContracts')->whereDoesntHave('activeLease')->whereDoesntHave('upcomingLease'),
+            'none'    => $query->whereDoesntHave('leaseContracts'),
+            default   => $query,
+        };
     }
 
     public function invoices(): HasMany

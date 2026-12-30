@@ -50,14 +50,7 @@ class Building extends Model
 
     public function occupiedUnits()
     {
-        $today = \Carbon\Carbon::today()->toDateString();
-        return $this->hasMany(PropertyUnit::class)->whereExists(function ($q) use ($today) {
-            $q->selectRaw(1)
-              ->from('lease_contracts')
-              ->whereColumn('lease_contracts.unit_id', 'property_units.id')
-              ->whereDate('lease_start_date', '<=', $today)
-              ->whereDate('lease_end_date', '>=', $today);
-        });
+        return $this->hasMany(PropertyUnit::class)->whereHas('activeContract');
     }
 
     public function floors()

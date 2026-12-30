@@ -177,7 +177,7 @@
     ]"
     :stats="[
         ['value' => $stats['active'],                    'label' => 'Active'],
-        ['value' => $stats['expiring'],                  'label' => 'Expiring 30d'],
+        ['value' => $stats['expiring'],                  'label' => 'Term ends 30d'],
         ['value' => number_format($contracts->total()),  'label' => 'Listed'],
     ]"
     :search="[
@@ -199,7 +199,7 @@
                 </span>
             </span>
             @unless(request('status'))
-                <span class="status-badge {{ $mContract->status }}">{{ $leaseStatusLabels[$mContract->status] ?? ucfirst($mContract->status) }}</span>
+                <span class="status-badge {{ $mContract->status }}">{{ $mContract->status_label }}</span>
             @endunless
             <i class="fa-solid fa-chevron-right m-row-chevron" aria-hidden="true"></i>
         </a>
@@ -234,14 +234,14 @@
     <div class="stat-card">
         <div class="stat-card-top">
             <span class="stat-icon amber"><i class="fa-solid fa-triangle-exclamation"></i></span>
-            <span class="stat-lbl">Expiring (30 days)</span>
+            <span class="stat-lbl">Term Ends in 30 Days</span>
         </div>
         <div class="stat-val">{{ $stats['expiring'] }}</div>
     </div>
     <div class="stat-card">
         <div class="stat-card-top">
             <span class="stat-icon gray"><i class="fa-solid fa-clock-rotate-left"></i></span>
-            <span class="stat-lbl">Expired</span>
+            <span class="stat-lbl">Ended</span>
         </div>
         <div class="stat-val">{{ $stats['expired'] }}</div>
     </div>
@@ -316,15 +316,7 @@
                 @endphp
                 @php
                     $status = $contract->status;
-                    // Leases renew until terminated, so a term ending soon
-                    // only means "ending" once someone has terminated it.
-                    $isTerminated = $contract->isTerminated();
-                    $statusLabel = match($status) {
-                        'active'   => 'Active',
-                        'expiring' => $isTerminated ? 'Ending' : 'Renews soon',
-                        'upcoming' => 'Upcoming',
-                        'expired'  => $isTerminated ? 'Terminated' : 'Ended',
-                    };
+                    $statusLabel = $contract->status_label;
                     $statusIcon = match($status) {
                         'active'   => 'fa-circle-check',
                         'expiring' => 'fa-triangle-exclamation',
@@ -332,7 +324,7 @@
                         'expired'  => 'fa-circle-xmark',
                     };
                     $start = $contract->lease_start_date->timestamp;
-                    $end   = $contract->lease_end_date->timestamp;
+                    $end   = $contract->current_end_date->timestamp;
                     $now   = min(now()->timestamp, $end);
                     $pct   = $end > $start ? max(0, min(100, round(($now - $start) / ($end - $start) * 100))) : 100;
                 @endphp
@@ -362,7 +354,7 @@
                         <div style="font-size:13px;">
                             {{ $contract->lease_start_date->format('d M Y') }}
                             <span style="color:var(--text-muted);"> → </span>
-                            {{ $contract->lease_end_date->format('d M Y') }}
+                            {{ $contract->current_end_date->format('d M Y') }}
                         </div>
                         <div class="period-bar" style="width:120px;">
                             <div class="period-fill" style="width:{{ $pct }}%;background:{{ $status === 'expired' ? 'var(--text-muted)' : ($status === 'expiring' ? 'var(--warning)' : 'var(--accent)') }};"></div>

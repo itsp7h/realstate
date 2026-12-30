@@ -76,11 +76,7 @@ final class Support
     /** Leases in force today — the same test as PropertyUnit::activeContract / Tenant::activeLease. */
     public static function activeLeases(): Builder
     {
-        $today = Carbon::today()->toDateString();
-
-        return LeaseContract::query()
-            ->whereDate('lease_start_date', '<=', $today)
-            ->whereDate('lease_end_date', '>=', $today);
+        return LeaseContract::query()->runningOn();
     }
 
     /**

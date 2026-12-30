@@ -20,7 +20,9 @@ class TenantController extends Controller
         // the balance — both loaded up front, because Invoice::balance_due
         // walks the payments and would otherwise be a query per invoice per
         // tenant on a 44-row page.
-        $query = Tenant::query()->with(['activeLease.propertyUnit', 'invoices.payments']);
+        $query = Tenant::query()
+            ->with(['activeLease.propertyUnit', 'upcomingLease.propertyUnit', 'invoices.payments'])
+            ->withExists('leaseContracts');
 
         if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search) {
@@ -47,6 +49,30 @@ class TenantController extends Controller
             }
         }
 
+        // The list is who lives here now. People who left stay on file, one
+        // choice away. A rent-status link spans everyone, because somebody
+        // who moved out can still owe money.
+        $view = $request->input('view');
+        if (! in_array($view, Tenant::VIEWS, true)) {
+            $view = $status ? 'all' : 'current';
+        }
+
+        $viewCounts = collect(Tenant::VIEWS)
+            ->mapWithKeys(fn ($v) => [$v => (clone $query)->inView($v)->count()])
+            ->all();
+
+        // Totals for the cards. They ignore the filters: the cards are not
+        // redrawn when the list is filtered.
+        $currentTypes = Tenant::inView('current')->toBase()->pluck('tenant_type')->countBy();
+        $stats = [
+            'current'    => $currentTypes->sum(),
+            'individual' => $currentTypes['individual'] ?? 0,
+            'company'    => $currentTypes['company'] ?? 0,
+            'former'     => Tenant::inView('former')->count(),
+        ];
+
+        $query->inView($view);
+
         if ($sort = $request->input('sort')) {
             $direction = $request->input('direction', 'asc');
             $query->orderBy($sort, $direction);
@@ -61,17 +87,12 @@ class TenantController extends Controller
                 : ($tenant->invoices->contains('status', 'overdue') ? 'overdue' : 'paid');
         });
 
-        $stats = Tenant::selectRaw('tenant_type, count(*) as total')
-            ->groupBy('tenant_type')
-            ->pluck('total', 'tenant_type')
-            ->toArray();
-
         $companies = Tenant::whereNotNull('company_name')
             ->distinct()
             ->orderBy('company_name')
             ->pluck('company_name');
 
-        return view('tenants.index', compact('tenants', 'stats', 'companies'));
+        return view('tenants.index', compact('tenants', 'stats', 'companies', 'view', 'viewCounts'));
     }
 
     public function create()
@@ -83,8 +104,9 @@ class TenantController extends Controller
     {
         Tenant::create($request->validated());
 
-        return redirect()->route('tenants.index')
-            ->with('success', 'Tenant created successfully.');
+        // Open the group the new tenant is in, so they are on screen.
+        return redirect()->route('tenants.index', ['view' => 'none'])
+            ->with('success', 'Tenant created. They move to Current tenants once they have a lease contract.');
     }
 
     public function show(Request $request, Tenant $tenant)

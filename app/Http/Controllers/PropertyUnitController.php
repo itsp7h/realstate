@@ -16,26 +16,14 @@ class PropertyUnitController extends Controller
     {
         $filters = $request->only(['search', 'property_code', 'unit_type', 'unit_condition']);
 
-        $today = \Carbon\Carbon::today()->toDateString();
-
         $query = PropertyUnit::with(['floor', 'activeContract'])
             ->filter($filters);
 
         if ($occupancy = $request->input('occupancy')) {
             if ($occupancy === 'occupied') {
-                $query->whereExists(function ($q) use ($today) {
-                    $q->selectRaw(1)->from('lease_contracts')
-                      ->whereColumn('lease_contracts.unit_id', 'property_units.id')
-                      ->whereDate('lease_start_date', '<=', $today)
-                      ->whereDate('lease_end_date', '>=', $today);
-                });
+                $query->whereHas('activeContract');
             } elseif ($occupancy === 'vacant') {
-                $query->whereNotExists(function ($q) use ($today) {
-                    $q->selectRaw(1)->from('lease_contracts')
-                      ->whereColumn('lease_contracts.unit_id', 'property_units.id')
-                      ->whereDate('lease_start_date', '<=', $today)
-                      ->whereDate('lease_end_date', '>=', $today);
-                });
+                $query->whereDoesntHave('activeContract');
             }
         }
 
@@ -45,12 +33,7 @@ class PropertyUnitController extends Controller
             ->withQueryString();
         $stats = [
             'total'      => PropertyUnit::count(),
-            'occupied'   => PropertyUnit::whereExists(function ($q) use ($today) {
-                $q->selectRaw(1)->from('lease_contracts')
-                  ->whereColumn('lease_contracts.unit_id', 'property_units.id')
-                  ->whereDate('lease_start_date', '<=', $today)
-                  ->whereDate('lease_end_date', '>=', $today);
-            })->count(),
+            'occupied'   => PropertyUnit::whereHas('activeContract')->count(),
             'furnished'  => PropertyUnit::where('unit_condition', 'Furnished')->count(),
             'fitted'     => PropertyUnit::where('unit_condition', 'Fitted')->count(),
             'properties' => PropertyUnit::distinct('property_code')->count('property_code'),
@@ -100,7 +83,7 @@ class PropertyUnitController extends Controller
     {
         $propertyUnit->load(['building', 'floor']);
 
-        $contracts = \App\Models\LeaseContract::where('property_code', $propertyUnit->property_code)
+        $contracts = \App\Models\LeaseContract::withReplaced()->forUnit($propertyUnit)
             ->with('tenant')
             ->orderByDesc('lease_start_date')
             ->get();

@@ -56,7 +56,7 @@ class LeasingExpiriesDataset extends RealEstateDataset
             Column::money('annual_rent', 'Annual rent'),
             Column::string('status', 'Status'),
             Column::boolean('renewed', 'Follow-on lease exists', 'Another lease on the same unit starts after this one ends.'),
-            Column::boolean('renews_automatically', 'Renews automatically', 'True unless the lease has been terminated: it rolls over for another term at its end date.'),
+            Column::boolean('renews_automatically', 'Renews automatically', 'True unless the lease has been terminated or replaced by a newer lease on the unit: it rolls over for another term at its end date.'),
             Column::date('terminated_on', 'Terminated on', 'Last day of a terminated lease; empty when it keeps renewing.'),
         ];
     }
@@ -80,16 +80,15 @@ class LeasingExpiriesDataset extends RealEstateDataset
 
         $q = LeaseContract::query()
             ->with(['tenant:id,name', 'propertyUnit:id,building_id,unit_name', 'propertyUnit.building:id,property_name'])
-            ->whereDate('lease_end_date', '>=', $today->toDateString())
-            ->whereDate('lease_end_date', '<=', $until->toDateString())
-            ->orderBy('lease_end_date');
+            ->termEndingBetween($today, $until)
+            ->withReplaced();
 
         if (! empty($params['building_id'])) {
             $building = self::building($params['building_id']);
             $building ? Support::leasesInBuilding($q, $building) : $q->whereRaw('1 = 0');
         }
 
-        $leases = $q->get();
+        $leases = $q->get()->sortBy('current_end_date')->values();
 
         $unitIds = $leases->pluck('unit_id')->filter()->unique();
         $later = $unitIds->isEmpty() ? collect() : LeaseContract::whereIn('unit_id', $unitIds)
@@ -98,7 +97,7 @@ class LeasingExpiriesDataset extends RealEstateDataset
         $rows = $leases->map(function (LeaseContract $l) use ($today, $later) {
             $row = LeasingLeasesDataset::row($l, $today);
             $row['renewed'] = $l->unit_id !== null && ($later[$l->unit_id] ?? collect())
-                ->contains(fn ($o) => $o->id !== $l->id && $o->lease_start_date && $o->lease_start_date->gt($l->lease_end_date));
+                ->contains(fn ($o) => $o->id !== $l->id && $o->lease_start_date && $o->lease_start_date->gt($l->current_end_date));
 
             return $row;
         });
