@@ -50,10 +50,11 @@ class ReportExpiringLeases extends Command
         $until = $today->copy()->addDays($days);
 
         $leases = LeaseContract::query()
-            ->whereDate('lease_end_date', '>=', $today)
-            ->whereDate('lease_end_date', '<=', $until)
-            ->orderBy('lease_end_date')
-            ->get();
+            ->termEndingBetween($today, $until)
+            ->withReplaced()
+            ->get()
+            ->sortBy('current_end_date')
+            ->values();
 
         if ($leases->isEmpty()) {
             $this->info("No leases end in the next {$days} days.");
@@ -67,7 +68,7 @@ class ReportExpiringLeases extends Command
                 $lease->lease_agreement_no ?: '#'.$lease->id,
                 $lease->tenant_name,
                 $lease->unit ?: '—',
-                $lease->lease_end_date->format('d M Y')
+                $lease->current_end_date->format('d M Y')
             ));
         }
 

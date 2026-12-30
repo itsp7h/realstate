@@ -454,9 +454,12 @@
             <tbody>
                 @foreach($contracts as $contract)
                 @php
-                    $now = now();
-                    $isActive = $contract->lease_start_date <= $now && $contract->lease_end_date >= $now;
-                    $isExpired = $contract->lease_end_date < $now;
+                    $badgeClass = match ($contract->status) {
+                        'active'   => 'badge-green',
+                        'expiring' => 'badge-amber',
+                        'upcoming' => 'badge-blue',
+                        default    => 'badge-gray',
+                    };
                 @endphp
                 <tr data-href="{{ route('lease-contracts.show', $contract) }}" onclick="window.location=this.dataset.href">
                     <td data-label="Agreement No."><span class="badge badge-gold">{{ $contract->agreement_no }}</span></td>
@@ -470,7 +473,7 @@
                         @endif
                     </td>
                     <td data-label="Start Date">{{ $contract->lease_start_date ? \Carbon\Carbon::parse($contract->lease_start_date)->format('d M Y') : '—' }}</td>
-                    <td data-label="End Date">{{ $contract->lease_end_date ? \Carbon\Carbon::parse($contract->lease_end_date)->format('d M Y') : '—' }}</td>
+                    <td data-label="End Date">{{ $contract->current_end_date?->format('d M Y') ?? '—' }}</td>
                     <td data-label="Monthly Rent">
                         @if($contract->rent_per_month)
                             <span style="font-family:'Outfit',sans-serif;font-weight:700;">{{ number_format($contract->rent_per_month, 0) }}</span>
@@ -478,13 +481,7 @@
                         @else —  @endif
                     </td>
                     <td data-label="Status" onclick="event.stopPropagation()">
-                        @if($isActive)
-                            <span class="badge badge-green">Active</span>
-                        @elseif($isExpired)
-                            <span class="badge badge-gray">Expired</span>
-                        @else
-                            <span class="badge badge-blue">Upcoming</span>
-                        @endif
+                        <span class="badge {{ $badgeClass }}">{{ $contract->status_label }}</span>
                     </td>
                 </tr>
                 @endforeach

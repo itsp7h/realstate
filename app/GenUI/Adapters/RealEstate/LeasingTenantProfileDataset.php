@@ -120,7 +120,7 @@ class LeasingTenantProfileDataset extends RealEstateDataset
             'building' => $current ? ($current->propertyUnit?->building?->property_name ?? $current->property_name) : null,
             'unit' => $current ? ($current->propertyUnit?->unit_name ?? $current->unit) : null,
             'lease_start' => $current?->lease_start_date,
-            'lease_end' => $current?->lease_end_date,
+            'lease_end' => $current?->current_end_date,
             'rent_per_month' => $active->isEmpty() ? null : Decimal::sum($active->pluck('rent_per_month')),
             'security_deposit' => $current?->security_deposit,
             'total_invoiced' => Decimal::sum($invoices->map(fn ($i) => Support::invoiceTotal($i))),

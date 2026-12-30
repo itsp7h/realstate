@@ -66,10 +66,10 @@ class PortfolioOverviewDataset extends RealEstateDataset
         $units = PropertyUnit::count();
         $occupied = PropertyUnit::whereHas('activeContract')->count();
 
-        $active = Support::activeLeases()->get(['id', 'tenant_id', 'rent_per_month', 'lease_end_date']);
+        $active = Support::activeLeases()->withReplaced()->get();
         $monthly = Decimal::sum($active->pluck('rent_per_month'));
 
-        $expiring = $active->filter(fn ($l) => $l->lease_end_date && $l->lease_end_date->lte($today->copy()->addDays(30)))->count();
+        $expiring = $active->filter(fn ($l) => $l->current_end_date && $l->current_end_date->lte($today->copy()->addDays(30)))->count();
 
         return DataFrame::make($this->columns(), [[
             'buildings' => Building::count(),

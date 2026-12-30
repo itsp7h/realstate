@@ -619,7 +619,7 @@ class ImportController extends Controller
 
                 return ['data' => $data];
             },
-            fn(array $data) => LeaseContract::create($data)
+            fn(array $data) => LeaseContract::create($data)->endReplaced()
         );
 
         if ($imported > 0) AuditLog::record('imported', 'LeaseContract', null, "{$imported} row(s)");
@@ -949,7 +949,7 @@ class ImportController extends Controller
                 'lease_end_date'     => $end,
                 'rent_per_month'     => $rent,
                 'currency'           => 'BHD',
-            ]);
+            ])->endReplaced();
             $results['contracts']['imported']++;
         } catch (\Exception $e) {
             $results['contracts']['errors'][] = "Sheet '{$sheetName}' row {$displayRow}: " . $e->getMessage();
@@ -1445,7 +1445,7 @@ class ImportController extends Controller
             }
 
             try {
-                LeaseContract::create($data);
+                LeaseContract::create($data)->endReplaced();
                 $cImported++;
             } catch (\Exception $e) {
                 $cErrors[] = "Row {$row} (contract): " . $e->getMessage();

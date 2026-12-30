@@ -59,7 +59,7 @@ class DashboardController extends Controller
 
         $overdueTenantCount = Invoice::where('status', 'overdue')->distinct('tenant_id')->count('tenant_id');
         $openMaintenanceCount = MaintenanceRequest::whereNotIn('status', ['completed', 'cancelled'])->count();
-        $expiringLeaseCount = LeaseContract::all()->filter(fn (LeaseContract $c) => $c->status === 'expiring')->count();
+        $expiringLeaseCount = LeaseContract::runningOn($today)->termEndingBetween($today, $today->copy()->addDays(30))->count();
 
         $portfolioMetrics = [
             'billed'          => $billedThisMonth,

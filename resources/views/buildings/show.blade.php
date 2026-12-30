@@ -657,9 +657,9 @@ if (window.pmInitHeroParallax) {
                             <div class="ring-key">
                                 @foreach([
                                     ['Active', 'is-success', $leaseCounts['active']],
-                                    ['Expiring soon', 'is-accent', $leaseCounts['expiring']],
+                                    ['Term ending soon', 'is-accent', $leaseCounts['expiring']],
                                     ['Upcoming', 'is-faint', $leaseCounts['upcoming']],
-                                    ['Expired', 'is-danger', $leaseCounts['expired']],
+                                    ['Ended', 'is-danger', $leaseCounts['expired']],
                                 ] as [$label, $tone, $count])
                                     <div class="ring-key-row">
                                         <span class="ring-key-dot {{ $tone }}" aria-hidden="true"></span>
@@ -687,26 +687,26 @@ if (window.pmInitHeroParallax) {
                     <div class="card-header">
                         <span class="card-header-icon is-warning" aria-hidden="true"><i class="fa-solid fa-hourglass-half"></i></span>
                         <div class="card-header-text">
-                            <h3 class="card-title">Upcoming Expirations</h3>
-                            <p class="card-subtitle">Agreements ending within 60 days</p>
+                            <h3 class="card-title">Terms Ending Soon</h3>
+                            <p class="card-subtitle">Within 60 days. They renew unless terminated</p>
                         </div>
                     </div>
                     <div class="card-body is-flush">
                         @if($dashboard['upcoming_expirations']->isEmpty())
                             <div class="empty-state">
                                 <div class="empty-icon"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i></div>
-                                <h4>Nothing expiring soon</h4>
-                                <p>No agreements end in the next 60 days.</p>
+                                <h4>No terms ending soon</h4>
+                                <p>No agreement reaches the end of its term in the next 60 days.</p>
                             </div>
                         @else
                             <div class="entity-list">
                                 @foreach($dashboard['upcoming_expirations'] as $contract)
-                                    @php $daysLeft = (int) now()->startOfDay()->diffInDays($contract->lease_end_date, false); @endphp
+                                    @php $daysLeft = (int) now()->startOfDay()->diffInDays($contract->current_end_date, false); @endphp
                                     <a href="{{ route('lease-contracts.show', $contract) }}" class="entity-row">
                                         <span class="daytile {{ $daysLeft <= 14 ? 'is-urgent' : '' }}" aria-hidden="true">{{ $daysLeft }}d</span>
                                         <span class="entity-row-text">
                                             <span class="entity-row-title">{{ $contract->tenant_name ?? $contract->tenant?->name ?? '—' }}</span>
-                                            <span class="entity-row-sub">Unit {{ $contract->unit ?? '—' }} &middot; ends {{ $contract->lease_end_date->format('d M Y') }}</span>
+                                            <span class="entity-row-sub">Unit {{ $contract->unit ?? '—' }} &middot; {{ $contract->renews() ? 'renews after' : 'ends' }} {{ $contract->current_end_date->format('d M Y') }}</span>
                                         </span>
                                         <span class="badge {{ $daysLeft <= 14 ? 'badge-red' : 'badge-amber' }}">{{ $daysLeft }} days left</span>
                                     </a>
@@ -963,7 +963,7 @@ if (window.pmInitHeroParallax) {
                 <div class="card-header">
                     <div class="card-header-text">
                         <h3 class="card-title">Lease Agreements</h3>
-                        <p class="card-subtitle">{{ $leaseCounts['active'] }} active &middot; {{ $leaseCounts['expiring'] }} expiring &middot; {{ $leaseCounts['expired'] }} expired</p>
+                        <p class="card-subtitle">{{ $leaseCounts['active'] }} active &middot; {{ $leaseCounts['expiring'] }} with a term ending soon &middot; {{ $leaseCounts['expired'] }} ended</p>
                     </div>
                     <a href="{{ route('lease-contracts.index', ['property_code' => $building->property_code]) }}" class="btn btn-outline btn-sm">View All</a>
                 </div>
@@ -989,7 +989,7 @@ if (window.pmInitHeroParallax) {
                                                 'active' => 'badge-green',
                                                 'expiring' => 'badge-amber',
                                                 'upcoming' => 'badge-blue',
-                                                'expired' => 'badge-red',
+                                                'expired' => 'badge-gray',
                                                 default => 'badge-gray',
                                             };
                                         @endphp
@@ -998,9 +998,9 @@ if (window.pmInitHeroParallax) {
                                             <td data-label="Tenant">{{ $c->tenant_name ?? $c->tenant?->name ?? '—' }}</td>
                                             <td data-label="Unit" class="cell-muted">{{ $c->unit ?? '—' }}</td>
                                             <td data-label="Start" class="cell-muted">{{ $c->lease_start_date?->format('d M Y') ?? '—' }}</td>
-                                            <td data-label="End" class="cell-muted">{{ $c->lease_end_date?->format('d M Y') ?? '—' }}</td>
+                                            <td data-label="End" class="cell-muted">{{ $c->current_end_date?->format('d M Y') ?? '—' }}</td>
                                             <td data-label="Rent / month" class="num num-strong">{{ $c->rent_per_month ? ($c->currency ?? 'BHD').' '.number_format($c->rent_per_month, 3) : '—' }}</td>
-                                            <td data-label="Status"><span class="badge {{ $badgeClass }}">{{ ucfirst($c->status) }}</span></td>
+                                            <td data-label="Status"><span class="badge {{ $badgeClass }}">{{ $c->status_label }}</span></td>
                                         </tr>
                                     @endforeach
                                 </tbody>

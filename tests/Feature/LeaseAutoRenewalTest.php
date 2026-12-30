@@ -152,7 +152,8 @@ class LeaseAutoRenewalTest extends TestCase
         $unit  = $this->unit();
         $lease = $this->lease(['unit_id' => $unit->id]);
 
-        $this->assertNull($unit->activeContract()->first());
+        // In force before the nightly run has saved anything, and after it.
+        $this->assertTrue($unit->activeContract()->first()->is($lease));
 
         $lease->renewIfDue();
 

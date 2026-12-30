@@ -274,8 +274,8 @@
             <div class="ps-stat-label">Rent BHD / mo</div>
         </div>
         <div class="ps-stat">
-            <div class="ps-stat-value is-word">{{ $mobileLease?->lease_end_date?->format('d M Y') ?? '—' }}</div>
-            <div class="ps-stat-label">Lease ends</div>
+            <div class="ps-stat-value is-word">{{ $mobileLease?->current_end_date?->format('d M Y') ?? '—' }}</div>
+            <div class="ps-stat-label">{{ $mobileLease && $mobileLease->renews() ? 'Lease renews after' : 'Lease ends' }}</div>
         </div>
     </div>
 
@@ -496,9 +496,9 @@
                 <tr data-href="{{ route('lease-contracts.show', $contract) }}" onclick="window.location=this.dataset.href">
                     <td data-label="Agreement No."><span class="tp-link">{{ $contract->lease_agreement_no }}</span></td>
                     <td data-label="Property / Unit">{{ $contract->property_name }}{{ $contract->unit ? ' / '.$contract->unit : '' }}</td>
-                    <td data-label="Lease Period">{{ $contract->lease_start_date->format('d M Y') }} &rarr; {{ $contract->lease_end_date->format('d M Y') }}</td>
+                    <td data-label="Lease Period">{{ $contract->lease_start_date->format('d M Y') }} &rarr; {{ $contract->current_end_date->format('d M Y') }}</td>
                     <td data-label="Rent / Month (BHD)" class="right tp-money">{{ $contract->rent_per_month !== null ? number_format($contract->rent_per_month, 3) : '—' }}</td>
-                    <td data-label="Status"><span class="status-badge {{ $contract->status }}">{{ ucfirst($contract->status) }}</span></td>
+                    <td data-label="Status"><span class="status-badge {{ $contract->status }}">{{ $contract->status_label }}</span></td>
                 </tr>
                 @endforeach
             </tbody>

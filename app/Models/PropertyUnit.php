@@ -81,10 +81,8 @@ class PropertyUnit extends Model
 
     public function activeContract()
     {
-        $today = \Carbon\Carbon::today()->toDateString();
         return $this->hasOne(LeaseContract::class, 'unit_id')
-            ->whereDate('lease_start_date', '<=', $today)
-            ->whereDate('lease_end_date', '>=', $today);
+            ->runningOn();
     }
 
     public function expenses()
